@@ -1,0 +1,3372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LEM 2.0 Video/Image Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--gold:#ffd166;--pink:#ff5e8a;--cyan:#5ee8ff;--bg:#0a0a14;--panel:#141425;--line:#2a2a45;--text:#e9e9f5;--dim:#8d8daf}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 20% 0%,#1a1432 0%,var(--bg) 55%);color:var(--text);font-family:'Fredoka',system-ui,'Trebuchet MS',sans-serif;min-height:100vh}
+header{padding:22px 28px 6px}
+h1{margin:0;font-size:30px;font-weight:600;color:var(--gold);text-shadow:0 0 18px #ffd16655}
+header p{margin:4px 0 0;color:var(--dim);font-size:14px}
+h2{margin:0 0 10px;font-size:18px;color:var(--cyan);font-weight:500}
+main{display:grid;grid-template-columns:minmax(300px,390px) 1fr;gap:18px;padding:18px 28px 40px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.wide{grid-column:1 / -1}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+.big{display:block;font-size:14px;color:var(--dim)}
+input[type=text],input[type=number],select,textarea{width:100%;background:#0d0d1c;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:inherit;font-size:15px;outline:none}
+input[type=text]:focus,input[type=number]:focus,select:focus,textarea:focus{border-color:var(--cyan);box-shadow:0 0 0 2px #5ee8ff33}
+#prompt{margin-top:6px;font-size:18px}
+.sl{margin:12px 0}
+.sl-top{display:flex;justify-content:space-between;font-size:14px}
+.sl-top b{color:var(--pink);font-weight:500}
+.sl small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+input[type=range]{width:100%;accent-color:var(--pink)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.row>*{flex:1}
+.checks{display:flex;flex-direction:column;gap:6px;margin-top:12px;font-size:14px;color:var(--dim)}
+.checks input{accent-color:var(--cyan)}
+button,.btn{background:#1d1d36;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:15px;cursor:pointer;text-align:center;display:inline-block}
+button:hover,.btn:hover{border-color:var(--cyan)}
+button:disabled{opacity:.4;cursor:default}
+#go{background:linear-gradient(135deg,var(--pink),#ff8c5e);border:none;color:#1a0a10;font-weight:600}
+#stage{display:flex;flex-direction:column;align-items:center}
+.seg{display:flex;background:#0d0d1c;border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:none;background:transparent;border-radius:9px;color:var(--dim)}
+.seg button.on{background:linear-gradient(135deg,var(--pink),#ff8c5e);color:#1a0a10;font-weight:600}
+.tip{background:#0d0d1c;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:13px;color:var(--dim)}
+.tip-h{color:var(--gold);font-weight:500;font-size:14px}
+.tip-m{margin:4px 0 6px;color:var(--cyan);letter-spacing:1px;font-size:12px;white-space:pre}
+#modelStatus{white-space:normal;letter-spacing:0;font-size:13px;color:var(--dim)}
+#modelStatus.ok{color:var(--cyan)}
+#modelStatus.bad{color:var(--pink)}
+.tip ul{margin:0;padding-left:18px}
+.tip li{margin:3px 0}
+.go-row{display:flex;gap:10px;position:sticky;top:0;z-index:5;background:var(--panel);padding:10px 0;margin:4px 0}
+.go-row button{flex:1}
+details.grp{border-top:1px solid var(--line);margin-top:10px;padding-top:6px}
+details.grp summary{cursor:pointer;color:var(--cyan);font-size:15px;padding:4px 0}
+.savebar{width:min(100%,560px)}
+#out{width:min(100%,560px);aspect-ratio:1;background:#000;border-radius:12px;border:1px solid var(--line);image-rendering:pixelated}
+#out.smooth{image-rendering:auto}
+#bar{width:min(100%,560px);height:6px;background:#0d0d1c;border-radius:6px;margin-top:10px;overflow:hidden}
+#barfill{height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--pink))}
+#status{margin-top:8px;font-size:14px;color:var(--dim);min-height:20px;text-align:center}
+#strip,#history{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+#strip canvas{width:96px;height:96px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+#strip canvas.on{border-color:var(--gold);box-shadow:0 0 0 2px #ffd16666}
+#history img{width:64px;height:64px;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+#history img:hover{border-color:var(--gold)}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:12px;margin-top:12px;color:var(--dim);font-size:13px;text-align:center}
+body.dragging #drop{border-color:var(--gold);color:var(--gold)}
+#links{margin-top:10px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;min-height:80px}
+#log{font-size:13px;color:var(--dim);margin-top:8px;white-space:pre-wrap;max-height:140px;overflow:auto}
+#log .bad{color:var(--pink)}
+#log .ok{color:var(--cyan)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:10px;margin-top:14px}
+.tile{position:relative;background:#0d0d1c;border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:5px;align-items:center}
+.tile canvas{width:100%;aspect-ratio:1;border-radius:6px;cursor:pointer}
+.tile.sel{border-color:var(--gold);box-shadow:0 0 0 2px #ffd16666}
+.tile input{width:100%;padding:3px 6px;font-size:13px;text-align:center;border-radius:6px;background:#0a0a14;border:1px solid var(--line);color:var(--gold);font-family:inherit}
+.tile button{position:absolute;top:2px;right:2px;padding:0 7px;line-height:20px;font-size:14px;border-radius:6px;background:#000a;color:var(--pink)}
+#selbar{margin:12px 0 0;gap:8px;font-size:13px;color:var(--dim);align-items:center}
+#selbar input{padding:6px 9px;font-size:13px}
+#selbar button{padding:6px 10px;font-size:13px;flex:0 0 auto}
+#selCount{flex:0 0 auto;color:var(--gold)}
+#libCount{color:var(--gold);font-size:14px;font-weight:400}
+</style>
+</head>
+<body>
+<header>
+  <h1>LEM 2.0 Video/Image Generator</h1>
+  <p>Brownian-motion diffusion grown from your own pictures · every image and every video frame starts as pure static · no API keys · nothing leaves this page</p>
+</header>
+<main>
+  <section class="panel" id="controls">
+    <div class="seg" id="kindSeg">
+      <button type="button" data-pick="image" class="on">Image</button>
+      <button type="button" data-pick="video">Video</button>
+    </div>
+    <input type="hidden" id="kind" value="image">
+    <div class="row" style="margin-top:0;margin-bottom:12px">
+      <label class="big">Speed
+        <select id="speed"></select>
+      </label>
+      <label class="big">Mode
+        <select id="mode"></select>
+      </label>
+    </div>
+    <label class="big" style="margin-bottom:12px">Engine
+      <select id="engineSel"><option value="model">Trained model (from Colab)</option><option value="library">Library (no training)</option></select>
+    </label>
+    <div id="modelTip" class="tip"></div>
+    <label class="big">Prompt
+      <input type="text" id="prompt" placeholder="dog · or 2 mango 1 orange" autocomplete="off" spellcheck="false">
+    </label>
+    <div class="go-row">
+      <button id="go">Generate</button>
+      <button id="stop" disabled>Stop</button>
+    </div>
+    <div class="row" style="margin-top:4px">
+      <label class="big" data-engine="model">Canvas
+        <select id="canvasSel"><option value="auto">Auto: 1 subject fills it</option><option value="big">Always 512 (room to move)</option></select>
+      </label>
+      <label class="big" data-engine="library">Resolution
+        <select id="res"><option value="128">128 x 128</option><option value="256">256 x 256</option><option value="384">384 x 384</option><option value="512" selected>512 x 512</option></select>
+      </label>
+      <label class="big">Seed
+        <input type="number" id="seed" value="1234">
+      </label>
+      <label class="big" data-kind="image">At once
+        <select id="batch"><option value="1">1 picture</option><option value="2">2 pictures</option><option value="4" selected>4 pictures</option></select>
+      </label>
+    </div>
+    <label class="big" data-kind="video" style="margin-top:12px">Motion style
+      <select id="mstyle"></select>
+    </label>
+    <div id="sliders"></div>
+    <div class="checks">
+      <label data-kind="video"><input type="checkbox" id="loop" checked> loop (the last frame leads back into the first)</label>
+      <label><input type="checkbox" id="newSeed" checked> new random seed every time</label>
+      <label><input type="checkbox" id="guess" checked> always guess: unknown words map to the closest name in the library</label>
+      <label><input type="checkbox" id="flip" checked> also learn mirrored copies of every picture</label>
+      <label><input type="checkbox" id="smooth" checked> smooth upscaling when saving and showing</label>
+    </div>
+  </section>
+
+  <section class="panel" id="stage">
+    <canvas id="out" width="512" height="512"></canvas>
+    <div id="bar"><div id="barfill"></div></div>
+    <div id="status">loading your pictures…</div>
+    <div class="row savebar">
+      <button id="save">Save PNG</button>
+      <button id="saveVideo" data-kind="video">Save video</button>
+      <button id="saveRepo" title="uploads what is on screen to the repo's generated folder">Save to repo</button>
+    </div>
+    <div id="strip"></div>
+    <div id="history"></div>
+    <div class="tip" style="margin-top:14px;width:min(100%,560px)">
+      <div class="tip-h">Tips for fast, sharp 512 x 512</div>
+      <ul id="tipsList"></ul>
+    </div>
+  </section>
+
+  <section class="panel wide" id="library">
+    <h2>Trained model</h2>
+    <div class="row" style="margin-top:0">
+      <input type="text" id="modelUrl" placeholder="link to the model folder, e.g. https://github.com/BraxtonDev/ImageData2/tree/main/model" spellcheck="false">
+      <button id="loadModel" style="flex:0 0 auto">Load model</button>
+      <label class="btn" style="flex:0 0 auto">Load model files<input type="file" id="modelFiles" accept=".json,.onnx" multiple hidden></label>
+    </div>
+    <div id="modelStatus" class="tip-m">no trained model yet</div>
+    <div class="tip" style="margin-top:8px">Train it with <b>LEM-2.0-train.ipynb</b> in Google Colab. It ends with three files (lem_model.json, lem_unet.onnx, lem_decoder.onnx) and pushes them to the <b>model</b> folder of BraxtonDev/ImageData2, where this page finds them by itself. You can also pick all three with Load model files. Once loaded, the model is kept in this browser, so it works offline too.</div>
+    <h2 style="margin-top:18px">Training library <span id="libCount"></span></h2>
+    <div class="row" style="margin-top:0">
+      <input type="text" id="repoUrl" placeholder="link a GitHub repo or folder, e.g. https://github.com/you/pictures" spellcheck="false">
+      <button id="loadRepo" style="flex:0 0 auto">Load repo</button>
+    </div>
+    <div class="row">
+      <input type="password" id="ghToken" placeholder="GitHub token (only needed to upload to the repo)" autocomplete="off" spellcheck="false">
+      <button id="checkToken" style="flex:0 0 auto">Check token</button>
+      <button id="forgetToken" style="flex:0 0 auto">Forget</button>
+    </div>
+    <div class="checks" style="margin-top:8px">
+      <label><input type="checkbox" id="rememberToken" checked> remember the token in this browser on this computer only</label>
+      <label><input type="checkbox" id="autoUpload"> also upload pictures I add here to the repo</label>
+    </div>
+    <div class="tip" style="margin-top:8px;margin-bottom:0">Make one at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--cyan)">github.com → Settings → Developer settings → Fine-grained tokens</a>: Repository access = only this repo, Repository permissions → Contents = Read and write. Anyone with the token can change that repo, so never put it in a page you publish.</div>
+    <div class="row">
+      <label class="btn">Add images<input type="file" id="files" accept="image/*" multiple hidden></label>
+      <label class="btn">Add a folder<input type="file" id="folder" webkitdirectory multiple hidden></label>
+      <button id="clear">Clear library</button>
+    </div>
+    <div id="drop">drop pictures anywhere on this page · names come from the file (lemon_2.jpg or Lemon2 becomes "lemon") or from the folder it sits in · you can rename any tile</div>
+    <details class="grp">
+      <summary>Paste picture links instead</summary>
+      <textarea id="links" spellcheck="false" placeholder="one per line:&#10;lemon https://example.com/lemon1.jpg&#10;banana https://example.com/banana.png"></textarea>
+      <div class="row"><button id="fetchLinks">Fetch links</button></div>
+    </details>
+    <div id="log"></div>
+    <div id="selbar" class="row">
+      <input type="text" id="selWho" placeholder="select all named...">
+      <button id="selGo">Select</button>
+      <span id="selCount">0 selected</span>
+      <input type="text" id="selName" placeholder="rename selected to...">
+      <button id="selApply">Rename</button>
+      <button id="selClear">Clear</button>
+      <button id="sortBtn">Sort by name</button>
+      <button id="uploadSel">Upload selected to repo</button>
+    </div>
+    <div id="grid"></div>
+  </section>
+</main>
+
+<script>
+// CONFIG ----
+const CONFIG = {
+  repoUrl: 'https://github.com/fruits-360/fruits-360-100x100/tree/main/Training', // <-- change me! GitHub repo or folder for the Library engine (fruits-360: 150,000 pictures, 279 names)
+  modelUrl: 'https://raw.githubusercontent.com/BraxtonDev/ImageData2/main/model/', // <-- change me! where the trained model lives (the Colab notebook pushes it here)
+  modelFolder: 'model', // <-- change me! repo folder that holds the model files (never used as training pictures)
+  defaultEngine: 'model', // <-- change me! 'model' (trained in Colab) or 'library' (no training, learns from the pictures right here)
+  ortBase: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/', // <-- change me! ONNX Runtime Web, which runs the trained model
+  useWebGPU: true, // <-- change me! run the model on the graphics card when the browser allows it
+  timeShift: 1.0, // <-- change me! above 1 spends more steps while the static is loud (bolder shapes)
+  bgWeight: 0.05, // <-- change me! how strongly empty parts of a big canvas are pulled toward plain white (models trained mostly on white-background pictures)
+  sceneWeight: 0.4, // <-- change me! how strongly the scenery between subjects follows the nearest subject (models trained mostly on photos)
+  whiteCutoff: 0.6, // <-- change me! a model whose training pictures were at least this share white-background uses plain white between subjects
+  maxBatch: 16, // <-- change me! most model runs sent to the graphics card at once
+  videoBatch: 4, // <-- change me! video frames grown together
+  lazyFolders: 10, // <-- change me! a repo with at least this many name folders downloads pictures only for the names you type
+  autoLoad: true, // <-- change me! load the repo above every time the page opens (pictures already saved are skipped)
+  listingCacheMinutes: 60, // <-- change me! how long a repo's file list is remembered (GitHub allows 60 lookups an hour)
+  maxPictures: 800, // <-- change me! most pictures taken from one repo
+  generatedFolder: 'generated', // <-- change me! repo folder that Save to repo puts finished pictures and videos in (never used as training)
+  uploadDelayMs: 400, // <-- change me! pause between uploads (GitHub dislikes many commits at once)
+  transparentBg: '#ffffff', // <-- change me! see-through pictures get this background colour
+  sigmaMin: 0.02, // <-- change me! how quiet the last step is
+  rho: 7, // <-- change me! step spacing curve (higher = more tiny steps at the end)
+  wholeRes: 64, // <-- change me! size the whole-picture stage compares at (smaller = faster, blurrier layouts)
+  layoutGain: 400, // <-- change me! how strongly Layout memory keeps patches near their spot
+  scales: [1, 0.5, 0.25], // <-- change me! sizes each picture is offered at in the patch search
+  maxWorkers: 8, // <-- change me! most background workers (more = faster batches and videos)
+  workerImageCap: 96, // <-- change me! pictures each worker keeps ready
+  decodeCache: 160, // <-- change me! decoded pictures kept in memory
+  maxHistory: 12, // <-- change me!
+  maxSubjects: 12, // <-- change me! most subjects placed in one picture
+  stopWords: ['a', 'an', 'the', 'of', 'and', 'with', 'on', 'in', 'some', 'photo', 'picture', 'image', 'video', 'me'], // <-- change me!
+  defaultSpeed: 'fast', // <-- change me!
+  defaultMode: 'balanced', // <-- change me!
+  speeds: { // <-- change me! steps and search effort per speed
+    turbo: { label: 'Turbo', steps: 14, iters: 1, M: 4, rand: 1, denseLast: 0, polish: 0, dots: 5, nnSteps: 12 },
+    fast: { label: 'Fast', steps: 20, iters: 1, M: 6, rand: 2, denseLast: 0, polish: 0, dots: 4, nnSteps: 20 },
+    quality: { label: 'Quality', steps: 30, iters: 2, M: 8, rand: 3, denseLast: 2, polish: 1, dots: 2, nnSteps: 36 }
+  },
+  modes: { // <-- change me! each mode is just a set of slider positions
+    balanced: { label: 'Balanced', values: { creativity: 0.2, chaos: 0.3, structure: 0.5, originality: 0.2, layout: 0.15, detail: 2, startNoise: 5, crisp: 0.5 } },
+    abstract: { label: 'Abstract', values: { creativity: 0.6, chaos: 0.6, structure: 0.15, originality: 0.6, layout: 0.05, detail: 1, startNoise: 6, crisp: 0.3 } },
+    original: { label: 'Original', values: { creativity: 0.05, chaos: 0.15, structure: 0.75, originality: 0.05, layout: 0.4, detail: 2, startNoise: 5, crisp: 0.8 } }
+  },
+  motionStyles: { // <-- change me! how much of each kind of movement a style uses
+    mix: { label: 'Mix', pan: 0.05, wander: 0.05, zoom: 0.08, orbit: 0, bounce: 0 },
+    drift: { label: 'Drift (camera pans)', pan: 0.14, wander: 0.015, zoom: 0.02, orbit: 0, bounce: 0 },
+    wander: { label: 'Wander (subjects roam)', pan: 0, wander: 0.11, zoom: 0.04, orbit: 0, bounce: 0 },
+    orbit: { label: 'Orbit (subjects circle)', pan: 0, wander: 0.01, zoom: 0, orbit: 0.09, bounce: 0 },
+    zoom: { label: 'Zoom (breathe in and out)', pan: 0.02, wander: 0.01, zoom: 0.22, orbit: 0, bounce: 0 },
+    bounce: { label: 'Bounce', pan: 0, wander: 0.01, zoom: 0.03, orbit: 0, bounce: 0.1 },
+    still: { label: 'Still (only the static boils)', pan: 0, wander: 0, zoom: 0, orbit: 0, bounce: 0 }
+  },
+  tips: [ // <-- change me! the tips card under the picture
+    "Trained model: on a computer with WebGPU (Chrome or Edge on most laptops), a picture takes about a second. Without WebGPU it runs on the CPU and takes a few minutes per picture, so use Turbo there.",
+    "Prompt strength 3 to 5 gives clean, recognisable results. Lower is looser and more varied; above 6 colours get loud.",
+    "One subject fills a 256 canvas (shown at 512). Two or more, or any video, get a 512 canvas with each subject in its own window and scenery grown in between.",
+    "The model only knows the names it was trained on (the status line lists how many). Any other word goes to the closest name it knows.",
+    "512 x 512 on Fast takes about a second per picture on a recent laptop. Turbo is about a third quicker, Quality about twice as slow.",
+    "4 pictures at once costs about the same as 1 (each runs on its own core), so explore seeds in batches and click the one you like.",
+    "Training pictures of 512 px or more give crisp 512 results. Smaller ones get stretched, so the output is soft.",
+    "6 to 12 pictures per subject is the sweet spot. One picture can only be re-grown, not remixed.",
+    "Originality 0 stays close to your pictures. Raise it to make the patches come from other places and other pictures.",
+    "Several subjects: \"2 mango 1 orange\". Each one grows in its own soft region, so none gets crowded out.",
+    "Video: 24 frames at 12 fps is 2 seconds. Every frame is grown from static like LEM-I-1.3. Frame smoothing calms the boil."
+  ],
+  sliders: [ // <-- change me!
+    { id: 'guidance', engine: 'model', group: 'main', label: 'Prompt strength', min: 1, max: 8, step: 0.1, val: 3.5, noMode: true, tip: 'how hard the model sticks to the name: low = looser and more varied, high = a clear, textbook version' },
+    { id: 'creativity', group: 'main', label: 'Creativity', min: 0, max: 1, step: 0.01, val: 0.2, tip: 'Library: low = sticks to real patches, high = blends and mutates them · Model: mixes in a bit of a random other name (hybrids)' },
+    { id: 'chaos', group: 'main', label: 'Brownian chaos', min: 0, max: 1, step: 0.01, val: 0.3, tip: 'fresh random jiggle injected between steps (Brownian motion on top of the walk back from static)' },
+    { id: 'structure', engine: 'library', group: 'main', label: 'Global structure', min: 0.05, max: 1, step: 0.01, val: 0.5, tip: 'high = whole pictures shape the layout for longer · low = patches take over sooner (more abstract)' },
+    { id: 'originality', engine: 'library', group: 'main', label: 'Originality', min: 0, max: 1, step: 0.01, val: 0.2, tip: '0 = may stay close to one of your pictures · high = detail must be re-grown from other places and pictures' },
+    { id: 'layout', engine: 'library', group: 'main', label: 'Layout memory', min: 0, max: 1, step: 0.01, val: 0.15, tip: 'high = patches stay near where they sat in the original pictures (objects keep a real shape)' },
+    { id: 'detail', engine: 'library', group: 'main', label: 'Detail size', min: 1, max: 3, step: 1, val: 2, tip: '1 = fine (slower) · 2 = normal · 3 = chunky (fastest)' },
+    { id: 'pics', engine: 'library', group: 'main', label: 'Pictures per subject', min: 1, max: 16, step: 1, val: 8, noMode: true, tip: 'how many of the matching pictures each subject learns from (picked by the seed)' },
+    { id: 'startNoise', engine: 'library', group: 'static', label: 'Starting static', min: 2, max: 8, step: 0.1, val: 5, tip: 'how loud the Brownian static is at the start' },
+    { id: 'crisp', engine: 'library', group: 'static', label: 'Crisp finish', min: 0, max: 1.5, step: 0.05, val: 0.5, tip: '0 = Creativity keeps blending to the very end (soft) · high = snaps to real patches sooner (sharp)' },
+    { id: 'staticColor', engine: 'library', group: 'static', label: 'Static colour', min: 0, max: 1, step: 0.01, val: 1, noMode: true, tip: '0 = grey static, 1 = full-colour static' },
+    { id: 'staticBlobs', engine: 'library', group: 'static', label: 'Static blobs', min: 0, max: 1, step: 0.01, val: 0, noMode: true, tip: '0 = fine white noise, 1 = big Brownian blobs (changes the overall layout)' },
+    { id: 'copies', group: 'multi', label: 'Copies per subject', min: 1, max: 6, step: 1, val: 1, noMode: true, tip: 'how many of each word (or say it: "3 mango")' },
+    { id: 'subsize', engine: 'library', group: 'multi', label: 'Subject size', min: 0.2, max: 1, step: 0.01, val: 0.7, noMode: true, tip: 'how much of the picture each subject claims' },
+    { id: 'spacing', group: 'multi', label: 'Spacing', min: 0, max: 1, step: 0.01, val: 0.6, noMode: true, tip: '0 = crowded together, 1 = spread apart' },
+    { id: 'soft13', engine: 'library', group: 'multi', label: 'Boundary softness', min: 0.05, max: 0.8, step: 0.01, val: 0.3, noMode: true, tip: 'how gradually one subject fades into the next' },
+    { id: 'wobble', engine: 'library', group: 'multi', label: 'Boundary wobble', min: 0, max: 1, step: 0.01, val: 0.4, noMode: true, tip: 'random Brownian wobble on the edges between subjects' },
+    { id: 'frames', group: 'video', kind: 'video', label: 'Video frames', min: 6, max: 48, step: 1, val: 24, noMode: true, tip: 'every frame is a full generation, spread over all your cores' },
+    { id: 'fps', group: 'video', kind: 'video', label: 'Frames per second', min: 4, max: 24, step: 1, val: 12, noMode: true, tip: '24 frames at 12 per second is 2 seconds' },
+    { id: 'motion', group: 'video', kind: 'video', label: 'Motion', min: 0, max: 1, step: 0.01, val: 0.5, noMode: true, tip: 'how far things move over the video' },
+    { id: 'boil', group: 'video', kind: 'video', label: 'Static drift', min: 0, max: 1, step: 0.01, val: 0.12, noMode: true, tip: 'how much the starting static itself changes from frame to frame (more = things morph)' },
+    { id: 'fsmooth', group: 'video', kind: 'video', label: 'Frame smoothing', min: 0, max: 1, step: 0.01, val: 0.4, noMode: true, tip: 'blends each frame with its neighbours along the motion (calms flicker)' },
+    { id: 'bright', group: 'look', label: 'Brightness', min: 0.5, max: 1.5, step: 0.01, val: 1, live: true, noMode: true, tip: 'applies to the finished picture right away' },
+    { id: 'contrast', group: 'look', label: 'Contrast', min: 0.5, max: 1.6, step: 0.01, val: 1, live: true, noMode: true, tip: 'flat to punchy' },
+    { id: 'sat', group: 'look', label: 'Saturation', min: 0, max: 2, step: 0.01, val: 1, live: true, noMode: true, tip: '0 = black and white' },
+    { id: 'hue', group: 'look', label: 'Hue shift', min: -180, max: 180, step: 1, val: 0, live: true, noMode: true, tip: 'turns every colour around the colour wheel' },
+    { id: 'sharp', group: 'look', label: 'Sharpness', min: 0, max: 2, step: 0.01, val: 0, live: true, noMode: true, tip: 'crispens edges on the finished picture' },
+    { id: 'grain', group: 'look', label: 'Film grain', min: 0, max: 1, step: 0.01, val: 0, live: true, noMode: true, tip: 'fine noise on top of the finished picture' },
+    { id: 'vignette', group: 'look', label: 'Vignette', min: 0, max: 1, step: 0.01, val: 0, live: true, noMode: true, tip: 'darkens the corners' },
+    { id: 'pixel', group: 'look', label: 'Pixelate', min: 1, max: 8, step: 1, val: 1, live: true, noMode: true, tip: '1 = off, higher = bigger chunky pixels' },
+    { id: 'fuzzy', group: 'look', label: 'Fuzzy word matching', min: 0, max: 1, step: 0.01, val: 0.35, noMode: true, tip: 'how similar an unknown word must be to a library name (TF-IDF cosine) before it counts as that name' }
+  ],
+  groups: { main: 'Picture', static: 'Static', multi: 'Several subjects', video: 'Video', look: 'Look (live)' } // <-- change me!
+};
+// ------
+
+const $ = id => document.getElementById(id);
+let inFrame = false;
+try { inFrame = window.top !== window.self; } catch (e) { inFrame = true; }
+
+// ERRORS ----
+// anything that goes wrong is shown in the status line and the log, so it never just sits there
+function showError(msg) {
+  try {
+    const d = document.createElement('div');
+    d.className = 'bad';
+    d.textContent = 'error: ' + msg;
+    $('log').appendChild(d);
+    $('status').textContent = 'something went wrong: ' + msg + ' (details in the log under Training library)';
+  } catch (e) { }
+}
+window.addEventListener('error', e => showError((e.message || 'unknown error') + (e.lineno ? ' (line ' + e.lineno + ')' : '')));
+window.addEventListener('unhandledrejection', e => showError(String((e.reason && e.reason.message) || e.reason)));
+
+// RNG ----
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function makeGauss(rand) {
+  let spare = null;
+  return function () {
+    if (spare !== null) { const s = spare; spare = null; return s; }
+    let u = 0;
+    while (u === 0) u = rand();
+    const v = rand();
+    const m = Math.sqrt(-2 * Math.log(u));
+    spare = m * Math.sin(2 * Math.PI * v);
+    return m * Math.cos(2 * Math.PI * v);
+  };
+}
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+function shuffled(a, rand) {
+  const o = a.slice();
+  for (let i = o.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const t = o[i]; o[i] = o[j]; o[j] = t;
+  }
+  return o;
+}
+
+// ENGINE ----
+// runs inside background workers: every frame starts as pure Brownian static and is walked down a noise schedule
+// by the exact posterior-mean denoiser of the training pictures (whole pictures while the static is loud, patches after)
+function makeEngine(post) {
+  const store = new Map();
+  const fieldCache = new Map();
+  const viewCache = new Map();
+  // random state lives in a typed array so the hot loops never allocate
+  const RS = new Int32Array(1);
+  function seedRand(a, b, c, d) {
+    let h = Math.imul((a | 0) ^ 0x9e3779b9, 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13) ^ (b | 0), 0xc2b2ae35);
+    h = Math.imul(h ^ (h >>> 16) ^ (c | 0), 0x27d4eb2f);
+    h = Math.imul(h ^ (h >>> 15) ^ (d | 0), 0x165667b1);
+    h ^= h >>> 16;
+    RS[0] = h | 1;
+    rnd(); rnd();
+  }
+  function rnd() {
+    let a = RS[0];
+    a ^= a << 13; a ^= a >>> 17; a ^= a << 5;
+    RS[0] = a;
+    return (a >>> 0) / 4294967296;
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function makeGauss(rand) {
+    let spare = null;
+    return function () {
+      if (spare !== null) { const s = spare; spare = null; return s; }
+      let u = 0;
+      while (u === 0) u = rand();
+      const v = rand();
+      const m = Math.sqrt(-2 * Math.log(u));
+      spare = m * Math.sin(2 * Math.PI * v);
+      return m * Math.cos(2 * Math.PI * v);
+    };
+  }
+
+  // STATIC ----
+  function brownianSheet(r, gauss) {
+    const out = new Float32Array(r * r * 3);
+    const sheet = new Float32Array(r * r);
+    for (let c = 0; c < 3; c++) {
+      for (let y = 0; y < r; y++) {
+        let s = 0;
+        for (let x = 0; x < r; x++) { s = 0.94 * s + gauss(); sheet[y * r + x] = s; }
+      }
+      for (let x = 0; x < r; x++) {
+        let s = 0;
+        for (let y = 0; y < r; y++) { s = 0.94 * s + sheet[y * r + x]; sheet[y * r + x] = s; }
+      }
+      let m = 0;
+      for (let i = 0; i < sheet.length; i++) m += sheet[i] * sheet[i];
+      const sd = Math.sqrt(m / sheet.length) || 1;
+      for (let i = 0; i < sheet.length; i++) out[i * 3 + c] = sheet[i] / sd;
+    }
+    return out;
+  }
+  // a normal-distribution lookup table makes static about 20x faster than Box-Muller
+  let gTab = null;
+  function invNorm(p) {
+    const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239];
+    const b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572];
+    const c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+    const d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+    const lo = 0.02425;
+    if (p < lo) { const q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    if (p > 1 - lo) { const q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+    const q = p - 0.5;
+    const r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  function fillGauss(out, seed) {
+    if (!gTab) {
+      gTab = new Float32Array(4097);
+      for (let i = 0; i < 4096; i++) gTab[i] = invNorm((i + 0.5) / 4096);
+      gTab[4096] = gTab[4095];
+      let m = 0;
+      for (let i = 0; i < 4096; i++) m += gTab[i] * gTab[i];
+      const k = 1 / Math.sqrt(m / 4096);
+      for (let i = 0; i <= 4096; i++) gTab[i] *= k;
+    }
+    let a = (Math.imul(seed | 0, 2654435761) ^ 0x6a09e667) | 1;
+    const n = out.length;
+    for (let i = 0; i < n; i++) {
+      a ^= a << 13; a ^= a >>> 17; a ^= a << 5;
+      const u = a >>> 0;
+      const j = u >>> 20;
+      const f = (u & 0xfffff) / 1048576;
+      out[i] = gTab[j] + (gTab[j + 1] - gTab[j]) * f;
+    }
+    return out;
+  }
+  function makeStatic(r, seed, col, blobs) {
+    const n = r * r;
+    const out = fillGauss(new Float32Array(n * 3), seed);
+    if (col < 1) {
+      const v = col * col + (1 - col) * (1 - col) + 2 * col * (1 - col) * 0.5774;
+      const k = 1 / Math.sqrt(v);
+      for (let i = 0; i < n; i++) {
+        const m = (out[i * 3] + out[i * 3 + 1] + out[i * 3 + 2]) / 3 * 1.7321;
+        for (let c = 0; c < 3; c++) out[i * 3 + c] = (col * out[i * 3 + c] + (1 - col) * m) * k;
+      }
+    }
+    if (blobs > 0) {
+      const sh = brownianSheet(r, makeGauss(mulberry32(seed ^ 0x5bd1e995)));
+      const a = Math.sqrt(1 - blobs * blobs);
+      for (let i = 0; i < out.length; i++) out[i] = a * out[i] + blobs * sh[i];
+    }
+    return out;
+  }
+  function getFields(R, seed, col, blobs) {
+    const key = R + '|' + seed + '|' + col + '|' + blobs;
+    if (fieldCache.has(key)) return fieldCache.get(key);
+    const f = {
+      z0: makeStatic(R, seed, col, blobs),
+      z1: null,
+      zc: fillGauss(new Float32Array(R * R * 3), seed + 31337)
+    };
+    f.more = () => { if (!f.z1) f.z1 = makeStatic(R, seed + 99991, col, blobs); return f.z1; };
+    fieldCache.set(key, f);
+    if (fieldCache.size > 2) fieldCache.delete(fieldCache.keys().next().value);
+    return f;
+  }
+
+  // RESIZE ----
+  function spans(sw, dw) {
+    const sc = sw / dw;
+    const idx = [];
+    const wt = [];
+    const st = [0];
+    for (let d = 0; d < dw; d++) {
+      const a = d * sc;
+      const b = (d + 1) * sc;
+      for (let s = Math.floor(a); s < Math.ceil(b - 1e-9); s++) {
+        const w = Math.min(b, s + 1) - Math.max(a, s);
+        if (w > 1e-9) { idx.push(Math.min(sw - 1, s)); wt.push(w / sc); }
+      }
+      st.push(idx.length);
+    }
+    return { idx, wt, st };
+  }
+  function resizeU8(src, sw, dw) {
+    if (dw === sw) return src;
+    const out = new Uint8Array(dw * dw * 3);
+    if (dw < sw) {
+      const sp = spans(sw, dw);
+      const tmp = new Float32Array(sw * dw * 3);
+      for (let y = 0; y < sw; y++) {
+        for (let x = 0; x < dw; x++) {
+          let r = 0, g = 0, b = 0;
+          for (let k = sp.st[x]; k < sp.st[x + 1]; k++) {
+            const s = (y * sw + sp.idx[k]) * 3;
+            const w = sp.wt[k];
+            r += w * src[s]; g += w * src[s + 1]; b += w * src[s + 2];
+          }
+          const o = (y * dw + x) * 3;
+          tmp[o] = r; tmp[o + 1] = g; tmp[o + 2] = b;
+        }
+      }
+      for (let y = 0; y < dw; y++) {
+        for (let x = 0; x < dw; x++) {
+          let r = 0, g = 0, b = 0;
+          for (let k = sp.st[y]; k < sp.st[y + 1]; k++) {
+            const s = (sp.idx[k] * dw + x) * 3;
+            const w = sp.wt[k];
+            r += w * tmp[s]; g += w * tmp[s + 1]; b += w * tmp[s + 2];
+          }
+          const o = (y * dw + x) * 3;
+          out[o] = r + 0.5; out[o + 1] = g + 0.5; out[o + 2] = b + 0.5;
+        }
+      }
+      return out;
+    }
+    const sc = sw / dw;
+    for (let y = 0; y < dw; y++) {
+      const fy = Math.max(0, Math.min(sw - 1, (y + 0.5) * sc - 0.5));
+      const y0 = Math.floor(fy);
+      const y1 = Math.min(sw - 1, y0 + 1);
+      const ty = fy - y0;
+      for (let x = 0; x < dw; x++) {
+        const fx = Math.max(0, Math.min(sw - 1, (x + 0.5) * sc - 0.5));
+        const x0 = Math.floor(fx);
+        const x1 = Math.min(sw - 1, x0 + 1);
+        const tx = fx - x0;
+        const o = (y * dw + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          const top = src[(y0 * sw + x0) * 3 + c] * (1 - tx) + src[(y0 * sw + x1) * 3 + c] * tx;
+          const bot = src[(y1 * sw + x0) * 3 + c] * (1 - tx) + src[(y1 * sw + x1) * 3 + c] * tx;
+          out[o + c] = top * (1 - ty) + bot * ty + 0.5;
+        }
+      }
+    }
+    return out;
+  }
+  function boxdown(src, R, c) {
+    if (c === 1) return src;
+    const W = (R / c) | 0;
+    const out = new Float32Array(W * W * 3);
+    for (let Y = 0; Y < W; Y++) {
+      for (let j = 0; j < c; j++) {
+        const row = (Y * c + j) * R * 3;
+        for (let X = 0; X < W; X++) {
+          const o = (Y * W + X) * 3;
+          let s = row + X * c * 3;
+          let r = 0, g = 0, b = 0;
+          for (let i = 0; i < c; i++) { r += src[s]; g += src[s + 1]; b += src[s + 2]; s += 3; }
+          out[o] += r; out[o + 1] += g; out[o + 2] += b;
+        }
+      }
+    }
+    const k = 1 / (c * c);
+    for (let i = 0; i < out.length; i++) out[i] *= k;
+    return out;
+  }
+  function boxdown1(src, R, c) {
+    const W = (R / c) | 0;
+    const out = new Float32Array(W * W);
+    for (let y = 0; y < W * c; y++) for (let x = 0; x < W * c; x++) out[((y / c) | 0) * W + ((x / c) | 0)] += src[y * R + x];
+    const k = 1 / (c * c);
+    for (let i = 0; i < out.length; i++) out[i] *= k;
+    return out;
+  }
+  // one training picture at the subject's size, plain or mirrored, with its patch features at every cell size
+  function viewDown(v, c) {
+    let d = v.downs.get(c);
+    if (d) return d;
+    const S = v.S;
+    const W = Math.floor(S / c);
+    const img = v.img;
+    const out = new Float32Array(W * W * 3);
+    const k = 1 / (127.5 * c * c);
+    for (let Y = 0; Y < W; Y++) {
+      for (let j = 0; j < c; j++) {
+        const row = (Y * c + j) * S;
+        for (let X = 0; X < W; X++) {
+          let r = 0, g = 0, b = 0;
+          for (let i = 0; i < c; i++) {
+            const sx = X * c + i;
+            const s = (row + (v.flip ? S - 1 - sx : sx)) * 3;
+            r += img[s]; g += img[s + 1]; b += img[s + 2];
+          }
+          const o = (Y * W + X) * 3;
+          out[o] += r; out[o + 1] += g; out[o + 2] += b;
+        }
+      }
+    }
+    for (let i = 0; i < out.length; i++) out[i] = out[i] * k - 1;
+    d = { a: out, W };
+    v.downs.set(c, d);
+    return d;
+  }
+  function getViews(keys, R, S, flip, scales) {
+    const key = keys.join(',') + '|' + R + '|' + S + '|' + (flip ? 1 : 0) + '|' + scales.join(',');
+    if (viewCache.has(key)) { const v = viewCache.get(key); viewCache.delete(key); viewCache.set(key, v); return v; }
+    const views = [];
+    // every picture is offered at its own size and, for the patch search only, at smaller sizes too,
+    // so a small lemon in the static can be grown from a close-up lemon shrunk down
+    for (const sc of scales) {
+      for (const k of keys) {
+        const it = store.get(k);
+        if (!it) continue;
+        const Sv = Math.round(S * sc);
+        if (Sv < 24) continue;
+        const img = resizeU8(it.data, it.R, Sv);
+        views.push({ img, S: Sv, sc, flip: false, downs: new Map(), edge: it.edge });
+        if (flip) views.push({ img, S: Sv, sc, flip: true, downs: new Map(), edge: it.edge });
+      }
+    }
+    viewCache.set(key, views);
+    while (viewCache.size > 8) viewCache.delete(viewCache.keys().next().value);
+    return views;
+  }
+  function edgeOf(data, R) {
+    let r = 0, g = 0, b = 0, n = 0;
+    const add = p => { r += data[p * 3]; g += data[p * 3 + 1]; b += data[p * 3 + 2]; n++; };
+    for (let x = 0; x < R; x++) { add(x); add((R - 1) * R + x); }
+    for (let y = 0; y < R; y++) { add(y * R); add(y * R + R - 1); }
+    return [r / n / 127.5 - 1, g / n / 127.5 - 1, b / n / 127.5 - 1];
+  }
+
+  // REGIONS ----
+  // every subject owns a soft region of the canvas; the edges wobble with a little Brownian noise that travels with the subject
+  function makeMasks(subs, R, soft, wob) {
+    const N = subs.length;
+    if (N === 1) return null;
+    const tau = Math.max(0.02, soft);
+    const g = 7;
+    const grids = subs.map(s => {
+      const gauss = makeGauss(mulberry32(s.wobSeed | 0));
+      const a = new Float32Array((g + 1) * (g + 1));
+      for (let i = 0; i < a.length; i++) a[i] = gauss() * wob * 3;
+      return a;
+    });
+    const Ms = subs.map(() => new Float32Array(R * R));
+    const lg = new Float32Array(N);
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < R; x++) {
+        let mx = -Infinity;
+        for (let k = 0; k < N; k++) {
+          const s = subs[k];
+          const rho = s.S * 0.55;
+          const dx = x - s.cx;
+          const dy = y - s.cy;
+          const gx = Math.max(0, Math.min(g - 1e-3, (dx / s.S + 1) * 0.5 * g));
+          const gy = Math.max(0, Math.min(g - 1e-3, (dy / s.S + 1) * 0.5 * g));
+          const x0 = gx | 0;
+          const y0 = gy | 0;
+          const tx = gx - x0;
+          const ty = gy - y0;
+          const G = grids[k];
+          const w = (G[y0 * (g + 1) + x0] * (1 - tx) + G[y0 * (g + 1) + x0 + 1] * tx) * (1 - ty) + (G[(y0 + 1) * (g + 1) + x0] * (1 - tx) + G[(y0 + 1) * (g + 1) + x0 + 1] * tx) * ty;
+          lg[k] = -(dx * dx + dy * dy) / (rho * rho) / tau + w;
+          if (lg[k] > mx) mx = lg[k];
+        }
+        let sum = 0;
+        for (let k = 0; k < N; k++) { lg[k] = Math.exp(lg[k] - mx); sum += lg[k]; }
+        const p = y * R + x;
+        for (let k = 0; k < N; k++) Ms[k][p] = lg[k] / sum;
+      }
+    }
+    return Ms;
+  }
+  function ownerMap(Ms, R) {
+    const own = new Uint8Array(R * R);
+    if (!Ms) return own;
+    for (let p = 0; p < R * R; p++) {
+      let b = 0;
+      for (let k = 1; k < Ms.length; k++) if (Ms[k][p] > Ms[b][p]) b = k;
+      own[p] = b;
+    }
+    return own;
+  }
+  // static that travels with each subject: every pixel reads the base static from where its subject was at the start
+  function sourceMap(subs, own, R) {
+    const src = new Int32Array(R * R);
+    if (subs.every(s => s.S === s.S0 && s.cx === s.cx0 && s.cy === s.cy0)) {
+      for (let p = 0; p < R * R; p++) src[p] = p;
+      return src;
+    }
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < R; x++) {
+        const p = y * R + x;
+        const s = subs[own[p]];
+        const z = s.S / s.S0;
+        let sx = Math.round(s.cx0 + (x - s.cx) / z);
+        let sy = Math.round(s.cy0 + (y - s.cy) / z);
+        sx = ((sx % R) + R) % R;
+        sy = ((sy % R) + R) % R;
+        src[p] = sy * R + sx;
+      }
+    }
+    return src;
+  }
+
+  // WHOLE-PICTURE DENOISER ----
+  // posterior mean over whole training pictures placed in the subject's region, matched on a small copy (exact for that view)
+  function wholeDenoise(xh, R, sh, inv, sub, M, out, wr, opt) {
+    const b = R / wr;
+    const xl = boxdown(xh, R, b);
+    const Ml = M ? boxdown1(M, R, b) : null;
+    const views = sub.views.filter(v => v.sc === 1);
+    const nV = views.length;
+    if (!nV) {
+      for (let q = 0; q < R * R; q++) { if (M && M[q] < 1e-3) continue; out[q * 3] = xh[q * 3]; out[q * 3 + 1] = xh[q * 3 + 1]; out[q * 3 + 2] = xh[q * 3 + 2]; }
+      return;
+    }
+    const left = sub.cx - sub.S / 2;
+    const top = sub.cy - sub.S / 2;
+    const Si = sub.Si;
+    const sc = new Float64Array(nV);
+    let best = -Infinity;
+    for (let v = 0; v < nV; v++) {
+      const vw = views[v];
+      const dn = viewDown(vw, b);
+      const W = dn.W;
+      let d = 0;
+      for (let Y = 0; Y < wr; Y++) {
+        const cy = (Y + 0.5) * b - top;
+        const V = Math.floor(cy / b);
+        for (let X = 0; X < wr; X++) {
+          const p = Y * wr + X;
+          const m = Ml ? Ml[p] : 1;
+          if (m < 1e-4) continue;
+          const cx = (X + 0.5) * b - left;
+          const U = Math.floor(cx / b);
+          let r, g, bb;
+          if (U >= 0 && V >= 0 && U < W && V < W && cx >= 0 && cy >= 0) {
+            const o = (V * W + U) * 3;
+            r = dn.a[o]; g = dn.a[o + 1]; bb = dn.a[o + 2];
+          } else { r = vw.edge[0]; g = vw.edge[1]; bb = vw.edge[2]; }
+          const e0 = xl[p * 3] - r;
+          const e1 = xl[p * 3 + 1] - g;
+          const e2 = xl[p * 3 + 2] - bb;
+          d += m * (e0 * e0 + e1 * e1 + e2 * e2);
+        }
+      }
+      sc[v] = -b * b * d * inv;
+      if (sc[v] > best) best = sc[v];
+    }
+    // Blend: the picture posterior is tempered until at least this many pictures share the weight,
+    // so the layout is a new mix instead of one remembered picture
+    const w = new Float32Array(nV);
+    const weightsAt = T => {
+      let sum = 0;
+      for (let v = 0; v < nV; v++) { const e = (sc[v] - best) / T; w[v] = e < -12 ? 0 : Math.exp(e); sum += w[v]; }
+      let s2 = 0;
+      for (let v = 0; v < nV; v++) { w[v] /= sum; s2 += w[v] * w[v]; }
+      return 1 / s2;
+    };
+    const want = Math.min(opt.blend, nV * 0.8);
+    if (weightsAt(1) < want) {
+      let lo = 0;
+      let hi = 16;
+      for (let k = 0; k < 24; k++) {
+        const mid = (lo + hi) / 2;
+        if (weightsAt(Math.exp(mid)) < want) lo = mid; else hi = mid;
+      }
+      weightsAt(Math.exp(hi));
+    }
+    sub.dom = new Float32Array(sub.views.length);
+    for (let v = 0; v < nV; v++) sub.dom[v] = w[v];
+    const act = [];
+    for (let v = 0; v < nV; v++) if (w[v] > 1e-3) act.push(v);
+    let tw = 0;
+    for (const v of act) tw += w[v];
+    const k = 1 / 127.5;
+    const n = R * R;
+    for (let q = 0; q < n; q++) {
+      if (M && M[q] < 1e-3) continue;
+      out[q * 3] = 0; out[q * 3 + 1] = 0; out[q * 3 + 2] = 0;
+    }
+    const colMap = new Int32Array(R);
+    for (const v of act) {
+      const wv = w[v] / tw;
+      const vw = views[v];
+      const img = vw.img;
+      const e0 = wv * vw.edge[0], e1 = wv * vw.edge[1], e2 = wv * vw.edge[2];
+      const kk = wv * k;
+      for (let x = 0; x < R; x++) {
+        const u0 = Math.floor(x - left);
+        colMap[x] = (u0 >= 0 && u0 < Si) ? (vw.flip ? Si - 1 - u0 : u0) * 3 : -1;
+      }
+      for (let y = 0; y < R; y++) {
+        const v0 = Math.floor(y - top);
+        const rowIn = v0 >= 0 && v0 < Si;
+        const srow = v0 * Si * 3;
+        let o = y * R * 3;
+        for (let x = 0; x < R; x++, o += 3) {
+          if (M && M[y * R + x] < 1e-3) continue;
+          const cm = colMap[x];
+          if (rowIn && cm >= 0) {
+            const s = srow + cm;
+            out[o] += kk * img[s] - wv; out[o + 1] += kk * img[s + 1] - wv; out[o + 2] += kk * img[s + 2] - wv;
+          } else {
+            out[o] += e0; out[o + 1] += e1; out[o + 2] += e2;
+          }
+        }
+      }
+    }
+  }
+
+  // the patch search works on these shared slots, so its helpers are made once and stay fast
+  let pxd, pfstep, pvd, pWv, pUm, pfull, pdom, porad, play, pc, pSi, pc2inv, pI, pU, pV, pSc, pMn;
+  let peU = 0, peV = 0, pfo = 0;
+  function pAt(x0, y0, P, left, top) {
+    pfo = ((y0 / pc + 4) * P + x0 / pc + 4) * 3;
+    peU = Math.round((x0 - left) / pc);
+    peV = Math.round((y0 - top) / pc);
+  }
+  // distance in feature space, giving up early once the patch is already worse than the bound
+  function pScore(vi, u, v, bound) {
+    if (porad > 0 && pfull[vi] && pdom[vi] > 0.1 && Math.abs(u - peU) < porad && Math.abs(v - peV) < porad) return -Infinity;
+    let pen = 0;
+    if (play > 0 && pfull[vi]) {
+      const du = (u - peU) * pc / pSi;
+      const dv = (v - peV) * pc / pSi;
+      pen = play * (du * du + dv * dv);
+    }
+    const dmax = (-bound - pen) / pc2inv;
+    if (dmax < 0) return -Infinity;
+    const dn = pvd[vi];
+    const xd = pxd;
+    const lstep = pWv[vi] * 3;
+    let d = 0;
+    let q = pfo;
+    let o = (v * pWv[vi] + u) * 3;
+    for (let gy = 0; gy < 4; gy++) {
+      for (let k = 0; k < 12; k++) { const e = xd[q + k] - dn[o + k]; d += e * e; }
+      if (d > dmax) return -Infinity;
+      q += pfstep;
+      o += lstep;
+    }
+    return -d * pc2inv - pen;
+  }
+  function pTry(base, vi, u, v) {
+    if (vi < 0 || u < 0 || v < 0 || u > pUm[vi] || v > pUm[vi]) return;
+    const I = pI, U = pU, V = pV, Sc = pSc, Mn = pMn;
+    const worst = Sc[base + Mn - 1];
+    for (let m = 0; m < Mn; m++) if (I[base + m] === vi && U[base + m] === u && V[base + m] === v) return;
+    const sc = pScore(vi, u, v, worst);
+    if (!(sc > worst)) return;
+    let m = Mn - 1;
+    while (m > 0 && Sc[base + m - 1] < sc) {
+      I[base + m] = I[base + m - 1]; U[base + m] = U[base + m - 1]; V[base + m] = V[base + m - 1]; Sc[base + m] = Sc[base + m - 1];
+      m--;
+    }
+    I[base + m] = vi; U[base + m] = u; V[base + m] = v; Sc[base + m] = sc;
+  }
+
+  // PATCH DENOISER ----
+  // the same posterior mean over patches; a PatchMatch-style search finds the patches that carry the weight,
+  // so each step looks at a few dozen likely patches instead of thousands of random ones
+  const G = 4;
+  function patchDenoise(xh, R, sh, inv, sub, M, out, p, opt, step, xdCache, bufs, dense) {
+    const c = p >> 2;
+    // the last steps overlap patches every cell (16 patches vote on each pixel, no seams); earlier ones every other cell (faster)
+    const kS = dense ? 1 : 2;
+    const s = c * kS;
+    const Rc = R / c;
+    const P = Rc + 8;
+    let xd = xdCache.get(c);
+    if (!xd) {
+      // the noisy picture shrunk so one cell is one pixel, with a border, so a patch's features are read in place
+      const sm = boxdown(xh, R, c);
+      xd = new Float32Array(P * P * 3);
+      for (let yy = 0; yy < P; yy++) {
+        const sy = Math.max(0, Math.min(Rc - 1, yy - 4));
+        for (let xx = 0; xx < P; xx++) {
+          const sx = Math.max(0, Math.min(Rc - 1, xx - 4));
+          const o = (yy * P + xx) * 3;
+          const q = (sy * Rc + sx) * 3;
+          xd[o] = sm[q]; xd[o + 1] = sm[q + 1]; xd[o + 2] = sm[q + 2];
+        }
+      }
+      xdCache.set(c, xd);
+    }
+    const views = sub.views.filter(v => Math.floor(v.S / c) >= G + 1);
+    const nV = views.length;
+    const Si = sub.Si;
+    if (!nV || views[0].sc !== 1) return false;
+    const vd = views.map(v => viewDown(v, c).a);
+    const Wv = new Int32Array(nV);
+    const Um = new Int32Array(nV);
+    const full = new Uint8Array(nV);
+    for (let v = 0; v < nV; v++) { Wv[v] = Math.floor(views[v].S / c); Um[v] = Wv[v] - G; full[v] = views[v].sc === 1 ? 1 : 0; }
+    const W = Wv[0];
+    // the cell grid moves by half a step every other step, so no seam stays in one place
+    const nA = (R + p - s) / s + 1;
+    const nCells = nA * nA;
+    const gox = kS === 2 && (step & 1) ? c : 0;
+    const goy = kS === 2 && (step & 2) ? c : 0;
+    const Mn = opt.M;
+    const left = sub.cx - sub.S / 2;
+    const top = sub.cy - sub.S / 2;
+    const lay = opt.layout;
+    const c2inv = c * c * inv;
+    // Originality: the picture(s) the layout came from may not lend patches from that same spot,
+    // so the detail has to be grown again from other places and other pictures
+    const dom = sub.dom;
+    const orad = opt.originality > 0 && dom && p >= (opt.origMinP || 0) ? opt.originality * 0.25 * Si / c : 0;
+    let st = sub.nn;
+    const fresh = !st || st.p !== p || st.s !== s;
+    if (fresh) {
+      const prev = st;
+      st = { p, c, s, nA, gox, goy, I: new Int32Array(nCells * Mn).fill(-1), U: new Int16Array(nCells * Mn), V: new Int16Array(nCells * Mn), Sc: new Float32Array(nCells * Mn).fill(-Infinity), act: new Uint8Array(nCells) };
+      st.prev = prev;
+      sub.nn = st;
+    }
+    const { I, U, V, Sc, act } = st;
+    const X0 = a => gox + a * s - p;
+    const Y0 = b => goy + b * s - p;
+    if (!fresh && (st.gox !== gox || st.goy !== goy)) {
+      const du = (gox - st.gox) / c;
+      const dv = (goy - st.goy) / c;
+      for (let q = 0; q < I.length; q++) {
+        if (I[q] < 0 || I[q] >= nV) { I[q] = -1; Sc[q] = -Infinity; continue; }
+        const um = Um[I[q]];
+        U[q] = Math.max(0, Math.min(um, U[q] + du)); V[q] = Math.max(0, Math.min(um, V[q] + dv));
+      }
+      st.gox = gox; st.goy = goy;
+    }
+    for (let b = 0; b < nA; b++) {
+      for (let a = 0; a < nA; a++) {
+        const x0 = X0(a);
+        const y0 = Y0(b);
+        if (x0 + p <= 0 || y0 + p <= 0) { act[b * nA + a] = 0; continue; }
+        if (!M) { act[b * nA + a] = 1; continue; }
+        let on = 0;
+        for (let j = 0; j < 3 && !on; j++) for (let i = 0; i < 3 && !on; i++) {
+          const xx = Math.max(0, Math.min(R - 1, x0 + ((i * (p - 1)) >> 1)));
+          const yy = Math.max(0, Math.min(R - 1, y0 + ((j * (p - 1)) >> 1)));
+          if (M[yy * R + xx] > 0.02) on = 1;
+        }
+        act[b * nA + a] = on;
+      }
+    }
+    pxd = xd; pfstep = P * 3; pvd = vd; pWv = Wv; pUm = Um; pfull = full; pdom = dom; porad = orad; play = lay; pc = c; pSi = Si; pc2inv = c2inv;
+    pI = I; pU = U; pV = V; pSc = Sc; pMn = Mn;
+    const at = (a, b) => pAt(X0(a), Y0(b), P, left, top);
+    const score = pScore;
+    const tryAdd = pTry;
+    let Umax = Um[0];
+    const clampU = u => (u < 0 ? 0 : (u > Umax ? Umax : u));
+    const clampV = (vi, u) => (u < 0 ? 0 : (u > Um[vi] ? Um[vi] : u));
+    // a new patch size starts from where the bigger patches pointed
+    if (fresh && st.prev) {
+      const pv = st.prev;
+      for (let b = 0; b < nA; b++) {
+        for (let a = 0; a < nA; a++) {
+          const cell = b * nA + a;
+          if (!act[cell]) continue;
+          const x0 = X0(a);
+          const y0 = Y0(b);
+          const pa = Math.max(0, Math.min(pv.nA - 1, Math.round((x0 + p / 2 - pv.p / 2 - pv.gox + pv.p) / pv.s)));
+          const pb = Math.max(0, Math.min(pv.nA - 1, Math.round((y0 + p / 2 - pv.p / 2 - pv.goy + pv.p) / pv.s)));
+          const same = pv.p === p;
+          const pc = pb * pv.nA + pa;
+          const px0 = pv.gox + pa * pv.s - pv.p;
+          const py0 = pv.goy + pb * pv.s - pv.p;
+          at(a, b);
+          for (let m = 0; m < (same ? Mn : Math.min(3, Mn)); m++) {
+            const pm = pc * Mn + m;
+            const vi = pv.I[pm];
+            if (vi < 0) continue;
+            if (vi >= nV) continue;
+            tryAdd(cell * Mn, vi, clampV(vi, Math.round((pv.U[pm] * pv.c + x0 - px0) / c)), clampV(vi, Math.round((pv.V[pm] * pv.c + y0 - py0) / c)));
+          }
+        }
+      }
+      st.wasSame = pv.p === p;
+      st.prev = null;
+    }
+    const iters = fresh ? opt.iters + (st.wasSame ? 0 : 1) : opt.iters;
+    const rdx = Math.round((sub.cx - sub.cx0) / s);
+    const rdy = Math.round((sub.cy - sub.cy0) / s);
+    const nR = opt.rand;
+    for (let it = 0; it < iters; it++) {
+      const rev = (it + step) & 1;
+      const dir = rev ? -1 : 1;
+      for (let bb = 0; bb < nA; bb++) {
+        const b = rev ? nA - 1 - bb : bb;
+        for (let aa = 0; aa < nA; aa++) {
+          const a = rev ? nA - 1 - aa : aa;
+          const cell = b * nA + a;
+          if (!act[cell]) continue;
+          const base = cell * Mn;
+          at(a, b);
+          // random choices are tied to the subject, not the canvas, so a moving subject makes the same choices every frame
+          seedRand(opt.seed, step * 7 + it, (b - rdy) * 4096 + (a - rdx), sub.k);
+          if (it === 0) {
+            // the static changed, so every kept patch is scored again
+            for (let m = 0; m < Mn; m++) Sc[base + m] = I[base + m] >= 0 ? score(I[base + m], U[base + m], V[base + m], -Infinity) : -Infinity;
+            for (let m = 1; m < Mn; m++) {
+              let j = m;
+              while (j > 0 && Sc[base + j - 1] < Sc[base + j]) {
+                let t = I[base + j]; I[base + j] = I[base + j - 1]; I[base + j - 1] = t;
+                t = U[base + j]; U[base + j] = U[base + j - 1]; U[base + j - 1] = t;
+                t = V[base + j]; V[base + j] = V[base + j - 1]; V[base + j - 1] = t;
+                const f = Sc[base + j]; Sc[base + j] = Sc[base + j - 1]; Sc[base + j - 1] = f;
+                j--;
+              }
+            }
+          }
+          // neighbours pass on their best patches, shifted by one step
+          const na = a - dir;
+          const nb = b - dir;
+          const np = it === 0 && !fresh ? 1 : 2;
+          if (na >= 0 && na < nA && act[b * nA + na]) {
+            const nbse = (b * nA + na) * Mn;
+            for (let m = 0; m < np; m++) if (I[nbse + m] >= 0) tryAdd(base, I[nbse + m], U[nbse + m] + kS * dir, V[nbse + m]);
+          }
+          if (nb >= 0 && nb < nA && act[nb * nA + a]) {
+            const nbse = (nb * nA + a) * Mn;
+            for (let m = 0; m < np; m++) if (I[nbse + m] >= 0) tryAdd(base, I[nbse + m], U[nbse + m], V[nbse + m] + kS * dir);
+          }
+          // random search around the best patch, closer and closer
+          if (I[base] >= 0) {
+            const bv = I[base];
+            const bu = U[base];
+            const bw = V[base];
+            const wb = Wv[bv];
+            const r1 = Math.max(1, wb >> (1 + ((rnd() * 2) | 0)));
+            const r2 = Math.max(1, wb >> (3 + ((rnd() * 2) | 0)));
+            const r3 = 1 + ((rnd() * 2) | 0);
+            tryAdd(base, bv, clampV(bv, bu + Math.round((rnd() * 2 - 1) * r1)), clampV(bv, bw + Math.round((rnd() * 2 - 1) * r1)));
+            tryAdd(base, bv, clampV(bv, bu + Math.round((rnd() * 2 - 1) * r2)), clampV(bv, bw + Math.round((rnd() * 2 - 1) * r2)));
+            tryAdd(base, bv, clampV(bv, bu + Math.round((rnd() * 2 - 1) * r3)), clampV(bv, bw + Math.round((rnd() * 2 - 1) * r3)));
+            const ov = (rnd() * nV) | 0;
+            tryAdd(base, ov, clampV(ov, Math.round(bu * Wv[ov] / Wv[bv])), clampV(ov, Math.round(bw * Wv[ov] / Wv[bv])));
+          }
+          // and a few fresh guesses from anywhere in the library
+          for (let k = 0; k < nR; k++) {
+            const vi = (rnd() * nV) | 0;
+            if (lay > 0 && full[vi] && (k & 1) === 0) tryAdd(base, vi, clampV(vi, peU + Math.round((rnd() * 2 - 1) * W * 0.12)), clampV(vi, peV + Math.round((rnd() * 2 - 1) * W * 0.12)));
+            else tryAdd(base, vi, (rnd() * (Um[vi] + 1)) | 0, (rnd() * (Um[vi] + 1)) | 0);
+          }
+        }
+      }
+    }
+    // put the patches together: each one weighted by its posterior probability, overlaps blended with a smooth window
+    const win = new Float32Array(p);
+    for (let i = 0; i < p; i++) win[i] = Math.pow(Math.sin(Math.PI * (i + 0.5) / p), 2);
+    const acc = bufs.acc;
+    const wsum = bufs.wsum;
+    acc.fill(0);
+    wsum.fill(0);
+    const ww = new Float32Array(Mn);
+    const k8 = 1 / 127.5;
+    const cut = opt.cut;
+    for (let b = 0; b < nA; b++) {
+      for (let a = 0; a < nA; a++) {
+        const cell = b * nA + a;
+        if (!act[cell]) continue;
+        const base = cell * Mn;
+        if (I[base] < 0) continue;
+        const s0 = Sc[base];
+        let tot = 0;
+        for (let m = 0; m < Mn; m++) {
+          const e = Sc[base + m] - s0;
+          ww[m] = (I[base + m] >= 0 && e > cut) ? Math.exp(e) : 0;
+          tot += ww[m];
+        }
+        const x0 = X0(a);
+        const y0 = Y0(b);
+        const i0 = Math.max(0, -x0);
+        const i1 = Math.min(p, R - x0);
+        const j0 = Math.max(0, -y0);
+        const j1 = Math.min(p, R - y0);
+        for (let j = j0; j < j1; j++) {
+          const wy = win[j];
+          const prow = (y0 + j) * R + x0;
+          for (let i = i0; i < i1; i++) wsum[prow + i] += wy * win[i];
+        }
+        for (let m = 0; m < Mn; m++) {
+          if (!ww[m]) continue;
+          const wm = ww[m] / tot;
+          const vw = views[I[base + m]];
+          const img = vw.img;
+          const Sv = vw.S;
+          const u = U[base + m] * c;
+          const v = V[base + m] * c;
+          const fl = vw.flip;
+          const dx = fl ? -3 : 3;
+          for (let j = j0; j < j1; j++) {
+            const wy = win[j] * wm * k8;
+            const wy1 = win[j] * wm;
+            let o = ((y0 + j) * R + x0 + i0) * 3;
+            let si = ((v + j) * Sv + (fl ? Sv - 1 - (u + i0) : u + i0)) * 3;
+            for (let i = i0; i < i1; i++) {
+              const w = wy * win[i];
+              const w1 = wy1 * win[i];
+              acc[o] += w * img[si] - w1;
+              acc[o + 1] += w * img[si + 1] - w1;
+              acc[o + 2] += w * img[si + 2] - w1;
+              o += 3;
+              si += dx;
+            }
+          }
+        }
+      }
+    }
+    for (let q = 0; q < R * R; q++) {
+      if (M && M[q] < 1e-3) continue;
+      const o = q * 3;
+      if (wsum[q] > 1e-6) {
+        const r = 1 / wsum[q];
+        out[o] = acc[o] * r; out[o + 1] = acc[o + 1] * r; out[o + 2] = acc[o + 2] * r;
+      } else {
+        out[o] = xh[o]; out[o + 1] = xh[o + 1]; out[o + 2] = xh[o + 2];
+      }
+    }
+    return true;
+  }
+
+  // SAMPLER ----
+  function sigmaSchedule(n, smax, smin, rho) {
+    const a = Math.pow(smax, 1 / rho);
+    const b = Math.pow(smin, 1 / rho);
+    const s = [];
+    for (let i = 0; i < n; i++) s.push(Math.pow(a + (i / Math.max(1, n - 1)) * (b - a), rho));
+    s.push(0);
+    return s;
+  }
+  function toRGBA(x, R, sigma) {
+    const out = new Uint8ClampedArray(R * R * 4);
+    const k = 0.5 / Math.sqrt(1 + sigma * sigma);
+    for (let i = 0; i < R * R; i++) {
+      out[i * 4] = (0.5 + x[i * 3] * k) * 255;
+      out[i * 4 + 1] = (0.5 + x[i * 3 + 1] * k) * 255;
+      out[i * 4 + 2] = (0.5 + x[i * 3 + 2] * k) * 255;
+      out[i * 4 + 3] = 255;
+    }
+    return out;
+  }
+  function renderFrame(job, onStep) {
+    const o = job.opt;
+    const R = job.R;
+    const t0 = Date.now();
+    const subs = job.subjects.map((s, k) => {
+      const Si = Math.max(8, Math.round(s.S));
+      return Object.assign({}, s, { k, Si, views: getViews(s.keys, R, Si, o.flip, o.scales || [1]), nn: null });
+    });
+    const Ms = makeMasks(subs, R, o.soft, o.wobble);
+    const own = ownerMap(Ms, R);
+    const src = sourceMap(subs, own, R);
+    const F = getFields(R, job.seed, o.staticColor, o.staticBlobs);
+    const ct = Math.cos(job.theta || 0);
+    const stn = Math.sin(job.theta || 0);
+    const z1 = stn ? F.more() : F.z0;
+    const n3 = R * R * 3;
+    // three buffers are reused for every step, so a frame allocates almost nothing while it runs
+    const bufA = new Float32Array(n3);
+    const bufB = new Float32Array(n3);
+    const bufH = new Float32Array(n3);
+    let x = bufA;
+    for (let p = 0; p < R * R; p++) {
+      const q = src[p] * 3;
+      for (let c = 0; c < 3; c++) x[p * 3 + c] = o.sMax * (ct * F.z0[q + c] + stn * z1[q + c]);
+    }
+    const srcX = new Int16Array(R * R);
+    const srcY = new Int16Array(R * R);
+    for (let p = 0; p < R * R; p++) { srcX[p] = p % R; srcY[p] = (p / R) | 0; }
+    const sig = sigmaSchedule(o.steps, o.sMax, o.sMin, o.rho);
+    const N = sig.length - 1;
+    const base = o.sigG || sig[0];
+    const D = new Float32Array(n3);
+    const Dk = Ms ? new Float32Array(n3) : D;
+    const wr = Math.min(R, o.wholeRes);
+    const bufs = { acc: new Float32Array(n3), wsum: new Float32Array(R * R) };
+    const total = N + o.polish;
+    for (let i = 0; i < total; i++) {
+      const polish = i >= N;
+      const s = polish ? o.polishSigma : sig[i];
+      const next = polish ? 0 : sig[i + 1];
+      let xh = x;
+      let sh = s;
+      const gamma = (!polish && s > 0.05 && s < 2) ? o.chaos * 0.35 : 0;
+      if (gamma > 0) {
+        // fresh Brownian jiggle; it rides along with each subject so video frames stay related
+        sh = s * (1 + gamma);
+        const add = Math.sqrt(sh * sh - s * s);
+        seedRand(job.seed, 991, i, 7);
+        const ox = (rnd() * R) | 0;
+        const oy = (rnd() * R) | 0;
+        xh = bufH;
+        for (let p = 0; p < R * R; p++) {
+          const sp = src[p];
+          let sy = srcY[sp] + oy;
+          if (sy >= R) sy -= R;
+          let sx = srcX[sp] + ox;
+          if (sx >= R) sx -= R;
+          const q = (sy * R + sx) * 3;
+          xh[p * 3] = x[p * 3] + add * F.zc[q];
+          xh[p * 3 + 1] = x[p * 3 + 1] + add * F.zc[q + 1];
+          xh[p * 3 + 2] = x[p * 3 + 2] + add * F.zc[q + 2];
+        }
+      }
+      const kap = o.kappa * Math.min(1, sh / Math.max(1e-6, o.fade));
+      const inv = 1 / (2 * (sh * sh + kap * kap));
+      const useWhole = !polish && !!o.sigG && sh > o.sigG;
+      const t = Math.max(0, Math.log(base / sh) / Math.log(base / o.sMin));
+      const xdCache = new Map();
+      let label;
+      if (Ms) D.fill(0);
+      for (let k = 0; k < subs.length; k++) {
+        const sub = subs[k];
+        const M = Ms ? Ms[k] : null;
+        let ok = false;
+        if (!useWhole) {
+          const pl = o.plan;
+          let p = polish ? pl[pl.length - 1] : pl[Math.min(pl.length - 1, Math.floor(Math.pow(t, o.planCurve || 1) * pl.length))];
+          while (p > 4 && p > sub.Si / 2) p >>= 1;
+          label = 'patch ' + p + 'px';
+          ok = patchDenoise(xh, R, sh, inv, sub, M, Dk, p, o, i, xdCache, bufs, i >= total - o.denseLast);
+        }
+        if (!ok) { wholeDenoise(xh, R, sh, inv, sub, M, Dk, wr, o); label = 'whole picture'; }
+        if (Ms) for (let q = 0; q < R * R; q++) {
+          const w = M[q];
+          if (w < 1e-3) continue;
+          D[q * 3] += w * Dk[q * 3]; D[q * 3 + 1] += w * Dk[q * 3 + 1]; D[q * 3 + 2] += w * Dk[q * 3 + 2];
+        }
+      }
+      const xn = x === bufA ? bufB : bufA;
+      if (next === 0) xn.set(D);
+      else for (let q = 0; q < n3; q++) xn[q] = xh[q] + (next - sh) * ((xh[q] - D[q]) / sh);
+      x = xn;
+      if (onStep) onStep(i, total, x, next, label, sh);
+    }
+    return { x, ms: Date.now() - t0 };
+  }
+
+  return function handle(m) {
+    if (m.type === 'init') { post({ type: 'done', id: m.id }); return; }
+    if (m.type === 'img') {
+      for (const it of m.items) store.set(it.key, { R: it.R, data: it.data, edge: edgeOf(it.data, it.R) });
+      post({ type: 'done', id: m.id });
+      return;
+    }
+    if (m.type === 'drop') {
+      for (const k of m.keys) store.delete(k);
+      viewCache.clear();
+      post({ type: 'done', id: m.id });
+      return;
+    }
+    if (m.type === 'frame') {
+      const job = m.job;
+      const R = job.R;
+      const res = renderFrame(job, (i, total, x, sigma, label, sh) => {
+        if (job.preview) {
+          const px = toRGBA(x, R, sigma);
+          post({ type: 'prog', id: m.id, step: i + 1, total, label, noise: sh, rgba: px }, [px.buffer]);
+        } else if ((i & 3) === 3 || i === total - 1) {
+          post({ type: 'prog', id: m.id, step: i + 1, total, label, noise: sh });
+        }
+      });
+      const rgba = toRGBA(res.x, R, 0);
+      post({ type: 'done', id: m.id, rgba, ms: res.ms, frame: job.frame }, [rgba.buffer]);
+    }
+  };
+}
+
+// STORAGE ----
+let dbp = null;
+function openDb() {
+  if (dbp) return dbp;
+  dbp = new Promise((res, rej) => {
+    try {
+      const r = indexedDB.open('lem-2-generator', 2);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains('images')) db.createObjectStore('images', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('models')) db.createObjectStore('models', { keyPath: 'key' });
+      };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    } catch (e) { rej(e); }
+  });
+  return dbp;
+}
+async function dbDo(mode, fn, store) {
+  try {
+    const db = await openDb();
+    return await new Promise((res, rej) => {
+      const tx = db.transaction(store || 'images', mode);
+      const req = fn(tx.objectStore(store || 'images'));
+      tx.oncomplete = () => res(req && req.result);
+      tx.onerror = () => rej(tx.error);
+    });
+  } catch (e) { return null; }
+}
+const dbPut = rec => dbDo('readwrite', s => s.put(rec));
+const dbDelete = id => dbDo('readwrite', s => s.delete(id));
+const dbClear = () => dbDo('readwrite', s => s.clear());
+const dbAll = () => dbDo('readonly', s => s.getAll());
+const modelsAll = () => dbDo('readonly', s => s.getAll(), 'models');
+const modelPut = rec => dbDo('readwrite', s => s.put(rec), 'models');
+const modelDelete = key => dbDo('readwrite', s => s.delete(key), 'models');
+
+// LIBRARY ----
+const lib = [];
+const selected = new Set();
+let nextId = Date.now();
+const arrCache = new Map();
+let renderQueued = false;
+
+function cleanLabel(s) {
+  return String(s).toLowerCase().replace(/\s+/g, ' ').trim() || 'untitled';
+}
+function labelFromName(name) {
+  let base = String(name).split('?')[0].split('/').pop() || 'untitled';
+  try { base = decodeURIComponent(base); } catch (e) { }
+  return cleanLabel(base.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[\s_\-.]*\(?\d+\)?$/, '').replace(/[_\-]+/g, ' '));
+}
+function labelFromFile(file) {
+  const parts = (file.webkitRelativePath || '').split('/').filter(Boolean);
+  if (parts.length >= 3) return cleanLabel(parts[parts.length - 2]);
+  return labelFromName(file.name);
+}
+function tokens(s) {
+  return String(s).toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(w => (w.length > 3 && w.endsWith('s')) ? w.slice(0, -1) : w);
+}
+// works out what kind of picture a file is from its first bytes (repos often have files with no extension)
+function sniffType(h) {
+  if (h[0] === 0x89 && h[1] === 0x50 && h[2] === 0x4E && h[3] === 0x47) return 'image/png';
+  if (h[0] === 0xFF && h[1] === 0xD8) return 'image/jpeg';
+  if (h[0] === 0x47 && h[1] === 0x49 && h[2] === 0x46) return 'image/gif';
+  if (h[0] === 0x52 && h[1] === 0x49 && h[2] === 0x46 && h[3] === 0x46 && h[8] === 0x57 && h[9] === 0x45 && h[10] === 0x42 && h[11] === 0x50) return 'image/webp';
+  if (h[0] === 0x42 && h[1] === 0x4D) return 'image/bmp';
+  if (h[4] === 0x66 && h[5] === 0x74 && h[6] === 0x79 && h[7] === 0x70) return 'image/avif';
+  return '';
+}
+function drawSquare(bmp, size) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = CONFIG.transparentBg;
+  g.fillRect(0, 0, size, size);
+  g.imageSmoothingQuality = 'high';
+  const s = Math.min(bmp.width, bmp.height);
+  g.drawImage(bmp, (bmp.width - s) / 2, (bmp.height - s) / 2, s, s, 0, 0, size, size);
+  return c;
+}
+async function addBlob(blob, name, src, restoreId) {
+  const head = new Uint8Array(await blob.slice(0, 16).arrayBuffer());
+  const type = sniffType(head);
+  if (!type) throw new Error('not a picture');
+  const b = blob.type === type ? blob : new Blob([blob], { type });
+  const bmp = await createImageBitmap(b);
+  const it = { id: restoreId || nextId++, name: cleanLabel(name), src: src || '', blob: b, thumb: drawSquare(bmp, 72), w: bmp.width, h: bmp.height };
+  if (bmp.close) bmp.close();
+  lib.push(it);
+  if (!restoreId) dbPut({ id: it.id, name: it.name, src: it.src, blob: b });
+  scheduleRender();
+  return it;
+}
+function saveItem(it) {
+  dbPut({ id: it.id, name: it.name, src: it.src, blob: it.blob });
+}
+function removeItem(it) {
+  selected.delete(it.id);
+  const i = lib.indexOf(it);
+  if (i >= 0) lib.splice(i, 1);
+  for (const k of [...arrCache.keys()]) if (k.startsWith(it.id + '_')) arrCache.delete(k);
+  dbDelete(it.id);
+  scheduleRender();
+}
+// a picture as raw RGB at the working size (square centre crop), decoded once and kept for a while
+async function getArray(it, R) {
+  const key = it.id + '_' + R;
+  if (arrCache.has(key)) { const a = arrCache.get(key); arrCache.delete(key); arrCache.set(key, a); return a; }
+  const bmp = await createImageBitmap(it.blob);
+  const c = drawSquare(bmp, R);
+  if (bmp.close) bmp.close();
+  const d = c.getContext('2d').getImageData(0, 0, R, R).data;
+  const a = new Uint8Array(R * R * 3);
+  for (let i = 0, j = 0; i < R * R; i++) { a[j++] = d[i * 4]; a[j++] = d[i * 4 + 1]; a[j++] = d[i * 4 + 2]; }
+  arrCache.set(key, a);
+  while (arrCache.size > CONFIG.decodeCache) arrCache.delete(arrCache.keys().next().value);
+  return a;
+}
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; renderLibrary(); });
+}
+function renderLibrary() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  for (const it of lib) {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    const th = document.createElement('canvas');
+    th.width = th.height = 72;
+    th.getContext('2d').drawImage(it.thumb, 0, 0);
+    th.title = it.w + ' x ' + it.h + ' px · click to select';
+    if (selected.has(it.id)) tile.classList.add('sel');
+    th.addEventListener('click', () => {
+      if (selected.has(it.id)) selected.delete(it.id); else selected.add(it.id);
+      tile.classList.toggle('sel', selected.has(it.id));
+      updateSelBar();
+    });
+    const inp = document.createElement('input');
+    inp.value = it.name;
+    inp.addEventListener('change', () => { it.name = cleanLabel(inp.value); inp.value = it.name; saveItem(it); updateCount(); });
+    const x = document.createElement('button');
+    x.textContent = '×';
+    x.title = 'remove';
+    x.onclick = () => removeItem(it);
+    tile.append(th, inp, x);
+    frag.appendChild(tile);
+  }
+  grid.appendChild(frag);
+  updateSelBar();
+  updateCount();
+}
+function updateCount() {
+  const names = new Set(lib.map(it => it.name));
+  $('libCount').textContent = lib.length ? '· ' + lib.length + ' pictures, ' + names.size + ' names' : '';
+}
+function updateSelBar() {
+  $('selCount').textContent = selected.size + ' selected';
+}
+function log(msg, cls) {
+  const d = document.createElement('div');
+  if (cls) d.className = cls;
+  d.textContent = msg;
+  $('log').appendChild(d);
+  $('log').scrollTop = 1e9;
+}
+
+async function onFiles(list) {
+  const files = [...list].filter(f => f.type.startsWith('image/') || !/\.[a-z0-9]+$/i.test(f.name));
+  if (!files.length) { log('no image files found in that selection', 'bad'); return; }
+  let ok = 0;
+  const added = [];
+  for (const f of files) {
+    try { added.push(await addBlob(f, labelFromFile(f))); ok++; } catch (e) { log('could not read ' + f.name, 'bad'); }
+  }
+  log('added ' + ok + ' picture' + (ok === 1 ? '' : 's'), 'ok');
+  if (added.length && $('autoUpload').checked) {
+    if (!token()) log('not uploaded: paste a GitHub token to upload pictures to the repo', 'bad');
+    else uploadItems(added);
+  }
+}
+$('files').addEventListener('change', e => { onFiles(e.target.files); e.target.value = ''; });
+$('folder').addEventListener('change', e => { onFiles(e.target.files); e.target.value = ''; });
+window.addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('dragging'); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('dragging'); });
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('dragging');
+  if (e.dataTransfer && e.dataTransfer.files.length) onFiles(e.dataTransfer.files);
+});
+$('clear').addEventListener('click', () => {
+  if (lib.length && !confirm('Remove all ' + lib.length + ' training pictures?')) return;
+  lib.length = 0;
+  arrCache.clear();
+  dbClear();
+  renderLibrary();
+});
+$('selGo').addEventListener('click', () => {
+  if (!$('selWho').value.trim()) return;
+  const w = cleanLabel($('selWho').value);
+  for (const it of lib) if (it.name === w) selected.add(it.id);
+  renderLibrary();
+});
+$('selApply').addEventListener('click', () => {
+  const n = $('selName').value.trim();
+  if (!n || !selected.size) return;
+  const name = cleanLabel(n);
+  let k = 0;
+  for (const it of lib) if (selected.has(it.id)) { it.name = name; saveItem(it); k++; }
+  log('renamed ' + k + ' picture' + (k === 1 ? '' : 's') + ' to "' + name + '"', 'ok');
+  selected.clear();
+  $('selName').value = '';
+  renderLibrary();
+});
+$('selClear').addEventListener('click', () => { selected.clear(); renderLibrary(); });
+$('sortBtn').addEventListener('click', () => {
+  lib.sort((a, b) => (a.name < b.name ? -1 : (a.name > b.name ? 1 : a.id - b.id)));
+  renderLibrary();
+});
+
+// GITHUB ----
+// one request lists a whole repo (the git tree), and if GitHub's hourly limit is used up, jsDelivr lists it instead
+function parseGithub(u) {
+  const s = String(u).trim().replace(/[?#].*$/, '');
+  let m = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/(?:blob|tree)\/([^/]+)(?:\/(.*))?$/);
+  if (m) return { owner: m[1], repo: m[2], branch: m[3], path: decodeURIComponent(m[4] || '').replace(/\/+$/, '') };
+  m = s.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/);
+  if (m) return { owner: m[1], repo: m[2], branch: '', path: '' };
+  m = s.match(/^([\w.-]+)\/([\w.-]+)$/);
+  if (m) return { owner: m[1], repo: m[2], branch: '', path: '' };
+  return null;
+}
+function rawUrl(u) {
+  u = String(u).trim();
+  const m = u.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/);
+  return m ? 'https://raw.githubusercontent.com/' + m[1] + '/' + m[2] + '/' + m[3] : u;
+}
+function token() {
+  return $('ghToken').value.trim();
+}
+function ghHeaders() {
+  const h = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  if (token()) h.Authorization = 'Bearer ' + token();
+  return h;
+}
+let repoState = { key: '', g: null, listing: null };
+async function listRepo(g) {
+  let branch = g.branch;
+  let files = null;
+  let why = '';
+  try {
+    if (!branch) {
+      const r = await fetch('https://api.github.com/repos/' + g.owner + '/' + g.repo, { headers: ghHeaders() });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      branch = (await r.json()).default_branch || 'main';
+    }
+    const r = await fetch('https://api.github.com/repos/' + g.owner + '/' + g.repo + '/git/trees/' + encodeURIComponent(branch) + '?recursive=1', { headers: ghHeaders() });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    files = (await r.json()).tree.filter(e => e.type === 'blob').map(e => e.path);
+  } catch (e) {
+    why = e.message;
+  }
+  if (!files) {
+    for (const b of branch ? [branch] : ['main', 'master']) {
+      try {
+        const r = await fetch('https://data.jsdelivr.com/v1/packages/gh/' + g.owner + '/' + g.repo + '@' + b + '?structure=flat');
+        if (!r.ok) continue;
+        files = (await r.json()).files.map(f => f.name.replace(/^\//, ''));
+        branch = b;
+        break;
+      } catch (e) { }
+    }
+  }
+  if (!files) throw new Error('could not list it (' + (why || 'not found') + '). Is the repo public and the link right?');
+  return { branch, files };
+}
+function isPicturePath(p) {
+  const name = p.split('/').pop();
+  if (!name || name.startsWith('.')) return false;
+  const ext = (name.match(/\.([a-z0-9]+)$/i) || [])[1];
+  if (ext) return /^(png|jpe?g|gif|webp|avif|bmp)$/i.test(ext);
+  return !/^(readme|license|licence|changelog|makefile|dockerfile|notice)$/i.test(name);
+}
+async function loadRepo() {
+  const typed = $('repoUrl').value.trim();
+  if (!typed) { log('paste a GitHub link first', 'bad'); return; }
+  try { localStorage.setItem('lem2_repo', typed); } catch (e) { }
+  const g = parseGithub(typed);
+  remote = null;
+  if (!g || /\.txt$/i.test(g.path)) {
+    const url = rawUrl(typed);
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('links').value = await r.text();
+      return fetchJobs(parseLinks($('links').value));
+    } catch (e) { log('could not load that link: ' + e.message, 'bad'); return; }
+  }
+  let listing = null;
+  const ck = 'lem2_tree_' + typed;
+  try {
+    const c = JSON.parse(localStorage.getItem(ck) || 'null');
+    if (c && Date.now() - c.t < CONFIG.listingCacheMinutes * 60000) listing = c;
+  } catch (e) { }
+  if (!listing) {
+    $('status').textContent = 'reading ' + g.owner + '/' + g.repo + ' …';
+    try {
+      if (await tryRemote(g)) { readyStatus(); return; }
+    } catch (e) {
+      log('GitHub: ' + e.message, 'bad');
+      readyStatus();
+      return;
+    }
+    try {
+      listing = await listRepo(g);
+      listing.t = Date.now();
+      try { localStorage.setItem(ck, JSON.stringify(listing)); } catch (e) { }
+    } catch (e) {
+      log('GitHub: ' + e.message, 'bad');
+      $('status').textContent = 'could not reach GitHub from here' + (inFrame ? ' (this page is inside a preview frame, which blocks the internet; download the file and open it in Chrome or Edge)' : ', see the log under Training library');
+      return;
+    }
+  }
+  repoState = { key: ck, g, listing };
+  const pre = g.path ? g.path + '/' : '';
+  const gen = CONFIG.generatedFolder.replace(/^\/+|\/+$/g, '') + '/';
+  const mod = CONFIG.modelFolder.replace(/^\/+|\/+$/g, '') + '/';
+  const jobs = [];
+  for (const p of listing.files) {
+    if (pre && !p.startsWith(pre)) continue;
+    if (!isPicturePath(p)) continue;
+    if (p.slice(pre.length).startsWith(gen) || p.slice(pre.length).startsWith(mod)) continue;
+    const rel = p.slice(pre.length).split('/');
+    let label = rel.length > 1 ? cleanLabel(rel[rel.length - 2].replace(/[_\-]+/g, ' ')) : labelFromName(rel[0]);
+    if (!/[a-z]/.test(label)) label = cleanLabel((g.path || g.repo).split('/').pop());
+    jobs.push({ url: 'https://raw.githubusercontent.com/' + g.owner + '/' + g.repo + '/' + listing.branch + '/' + p.split('/').map(encodeURIComponent).join('/'), name: label });
+    if (jobs.length >= CONFIG.maxPictures) break;
+  }
+  if (!jobs.length) { log('no pictures found in ' + typed, 'bad'); return; }
+  log('found ' + jobs.length + ' pictures in ' + g.owner + '/' + g.repo + (g.path ? '/' + g.path : ''), 'ok');
+  return fetchJobs(jobs);
+}
+function parseLinks(text) {
+  const out = [];
+  for (const raw of text.split('\n')) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/(https?:\/\/\S+)/);
+    if (!m) continue;
+    const name = line.replace(m[1], '').replace(/[\s|,=:\-]+$/, '').replace(/^[\s|,=:\-]+/, '');
+    out.push({ url: rawUrl(m[1]), name: name ? cleanLabel(name) : labelFromName(m[1]) });
+  }
+  return out;
+}
+async function fetchJobs(jobs) {
+  const have = new Set(lib.map(it => it.src));
+  const todo = jobs.filter(j => !have.has(j.url));
+  if (!todo.length) { log('all ' + jobs.length + ' pictures are already in the library', 'ok'); readyStatus(); return; }
+  let ok = 0, failed = 0, next = 0;
+  async function worker() {
+    while (next < todo.length) {
+      const j = todo[next++];
+      try {
+        const r = await fetch(j.url, { mode: 'cors' });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        await addBlob(await r.blob(), j.name, j.url);
+        ok++;
+      } catch (e) {
+        failed++;
+        if (failed <= 5) log('skipped ' + j.url.split('/').pop() + ' (' + e.message + ')', 'bad');
+      }
+      $('status').textContent = 'downloading pictures ' + (ok + failed) + '/' + todo.length + ' …';
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, worker));
+  if (!ok && failed) log('none of the pictures could be downloaded. If this page is inside a preview or blocked by a network filter, download the file and open it in Chrome or Edge.', 'bad');
+  log('pictures done: ' + ok + ' new, ' + (jobs.length - todo.length) + ' already here' + (failed ? ', ' + failed + ' skipped' : ''), failed ? 'bad' : 'ok');
+  readyStatus();
+}
+$('loadRepo').addEventListener('click', loadRepo);
+$('fetchLinks').addEventListener('click', () => fetchJobs(parseLinks($('links').value)));
+// BIG REPOS ----
+// a repo with lots of name folders (like fruits-360) is not downloaded whole: pictures come only for the names you use
+let remote = null;
+async function ghList(g, path) {
+  const ck = 'lem2_dir_' + g.owner + '/' + g.repo + '@' + (g.branch || '') + ':' + path;
+  try {
+    const c = JSON.parse(localStorage.getItem(ck) || 'null');
+    if (c && Date.now() - c.t < CONFIG.listingCacheMinutes * 60000) return c.items;
+  } catch (e) { }
+  const url = 'https://api.github.com/repos/' + g.owner + '/' + g.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/') + (g.branch ? '?ref=' + encodeURIComponent(g.branch) : '');
+  const r = await fetch(url, { headers: ghHeaders() });
+  if (r.status === 403 || r.status === 429) throw new Error("GitHub's hourly limit for this computer is used up (60 lookups an hour without a token). Paste a token in the box below for 5,000 an hour, or try again later.");
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const j = await r.json();
+  if (!Array.isArray(j)) throw new Error('not a folder');
+  const items = j.map(e => ({ name: e.name, path: e.path, type: e.type, url: e.download_url }));
+  try { localStorage.setItem(ck, JSON.stringify({ t: Date.now(), items })); } catch (e) { }
+  return items;
+}
+async function tryRemote(g) {
+  let top;
+  try { top = await ghList(g, g.path || ''); } catch (e) { if (/limit/.test(e.message)) throw e; return false; }
+  const dirs = top.filter(e => e.type === 'dir' && e.name !== CONFIG.generatedFolder && e.name !== CONFIG.modelFolder);
+  if (dirs.length < CONFIG.lazyFolders) return false;
+  const labels = new Map();
+  for (const d of dirs) {
+    const lab = labelFromName(d.name);
+    if (!/[a-z]/.test(lab)) continue;
+    if (!labels.has(lab)) labels.set(lab, []);
+    labels.get(lab).push(d.path);
+  }
+  remote = { g, labels };
+  log('found ' + labels.size + ' names in ' + g.owner + '/' + g.repo + (g.path ? '/' + g.path : '') + ' (' + dirs.length + ' folders). It is too big to download whole, so pictures come only for the names you use.', 'ok');
+  return true;
+}
+function remoteMatch(word) {
+  const L = [...remote.labels.keys()];
+  const w = cleanLabel(word);
+  let hit = L.filter(l => l === w || l === w.replace(/s$/, ''));
+  if (!hit.length) hit = L.filter(l => l.startsWith(w + ' '));
+  if (!hit.length) hit = L.filter(l => tokens(l).some(t => tokens(w).includes(t)));
+  if (!hit.length && $('guess').checked) { const m = bestMatch(w, L); if (m.word) hit = [m.word]; }
+  return hit;
+}
+// before the Library engine runs, the names in the prompt get their pictures (a few dozen, not the whole repo)
+async function fetchRemoteFor(prompt) {
+  if (!remote) return;
+  const words = (String(prompt).toLowerCase().match(/[a-z]+/g) || []).filter(w => !CONFIG.stopWords.includes(w) && !NUMWORDS[w]);
+  const need = Math.max(8, Math.round(val('pics')) * 2);
+  const jobs = [];
+  const known = new Set(lib.map(it => it.src));
+  for (const w of words) {
+    const labs = remoteMatch(w);
+    if (!labs.length) continue;
+    const got = lib.filter(it => labs.includes(it.name)).length;
+    if (got >= need) continue;
+    let pool = [];
+    for (const lab of labs.slice(0, 6)) {
+      for (const path of remote.labels.get(lab)) {
+        try {
+          for (const e of await ghList(remote.g, path)) if (e.type === 'file' && e.url && isPicturePath(e.name) && !known.has(e.url)) pool.push({ url: e.url, name: lab });
+        } catch (err) { log('GitHub: ' + err.message, 'bad'); }
+      }
+    }
+    pool = shuffled(pool, mulberry32(Date.now() & 0xffffff)).slice(0, need - got);
+    for (const j of pool) known.add(j.url);
+    jobs.push(...pool);
+  }
+  if (jobs.length) {
+    $('status').textContent = 'downloading ' + jobs.length + ' pictures for "' + words.join(' ') + '" …';
+    await fetchJobs(jobs);
+  }
+}
+function readyStatus() {
+  if (running) return;
+  if (typeof useModel === 'function' && useModel()) {
+    const L = NN.meta.labels;
+    const sug = ['dog', 'horse', 'school bus', 'lemon', 'sunflower', 'mango', 'strawberry'].filter(w => L.includes(w));
+    $('status').textContent = 'trained model ready · ' + L.length + ' names · try "' + (sug.length ? sug : L).slice(0, 3).join('", "') + '" or "2 ' + (sug[0] || L[0]) + ' 1 ' + (sug[1] || L[1] || L[0]) + '" and hit Generate';
+    return;
+  }
+  if (remote && !lib.some(it => remote.labels.has(it.name))) {
+    $('status').textContent = remote.labels.size + ' names ready in ' + remote.g.owner + '/' + remote.g.repo + ' (Library engine) · type one, e.g. "lemon", and hit Generate';
+    return;
+  }
+  if (!lib.length) { $('status').textContent = 'the library is empty, so all I can make is static. ' + (inFrame ? 'This page is inside a preview that blocks GitHub: download the file and open it in Chrome or Edge.' : 'Link a repo or drop pictures below (the log under Training library says what happened).'); return; }
+  const names = [...new Set(lib.map(it => it.name))];
+  $('status').textContent = lib.length + ' pictures ready · try "' + names.slice(0, 3).join('", "') + '" and hit Generate';
+}
+
+// UPLOAD TO GITHUB ----
+// files go in one at a time through GitHub's "create a file" API; each upload is one commit
+function blobToBase64(blob) {
+  return blob.arrayBuffer().then(ab => {
+    const buf = new Uint8Array(ab);
+    let str = '';
+    for (let i = 0; i < buf.length; i += 0x8000) str += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+    return btoa(str);
+  });
+}
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/bmp': 'bmp', 'image/avif': 'avif', 'video/webm': 'webm' };
+// where uploads go: the repo (and folder) in the link box, its branch, and every path already in it
+async function repoTarget() {
+  const typed = $('repoUrl').value.trim();
+  const g = parseGithub(typed);
+  if (!g || /\.txt$/i.test(g.path)) throw new Error('put a GitHub repo link (not a links file) in the box at the top of the library');
+  if (!token()) throw new Error('paste a GitHub token first (see the note under the token box)');
+  let listing = repoState.key === 'lem2_tree_' + typed ? repoState.listing : null;
+  if (!listing) {
+    try { const c = JSON.parse(localStorage.getItem('lem2_tree_' + typed) || 'null'); if (c) listing = c; } catch (e) { }
+  }
+  if (!listing) listing = await listRepo(g);
+  repoState = { key: 'lem2_tree_' + typed, g, listing };
+  return { owner: g.owner, repo: g.repo, path: g.path, branch: g.branch || listing.branch, listing, key: 'lem2_tree_' + typed };
+}
+function rememberPath(t, path) {
+  t.listing.files.push(path);
+  try { localStorage.setItem(t.key, JSON.stringify(t.listing)); } catch (e) { }
+}
+// a new picture follows the repo's own naming (Lemon19, or Lemon19.png if the repo uses extensions)
+function nextName(t, label, type) {
+  const base = label.split(' ').filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('_') || 'Picture';
+  const pre = t.path ? t.path + '/' : '';
+  const here = t.listing.files.filter(f => f.startsWith(pre) && !f.slice(pre.length).includes('/')).map(f => f.slice(pre.length));
+  const noExt = here.length && here.filter(f => !/\.[a-z0-9]{2,5}$/i.test(f)).length > here.length / 2;
+  const rx = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(\\d*)(\\.[a-z0-9]+)?$', 'i');
+  let max = 0;
+  for (const f of here) { const m = f.match(rx); if (m) max = Math.max(max, m[1] ? +m[1] : 1); }
+  return pre + base + (max ? max + 1 : '') + (noExt ? '' : '.' + (EXT[type] || 'png'));
+}
+async function ghPut(t, path, blob, message) {
+  const content = await blobToBase64(blob);
+  const url = 'https://api.github.com/repos/' + t.owner + '/' + t.repo + '/contents/' + path.split('/').map(encodeURIComponent).join('/');
+  const r = await fetch(url, { method: 'PUT', headers: Object.assign({ 'Content-Type': 'application/json' }, ghHeaders()), body: JSON.stringify({ message, content, branch: t.branch }) });
+  if (!r.ok) {
+    let msg = 'HTTP ' + r.status;
+    try { msg = (await r.json()).message || msg; } catch (e) { }
+    const err = new Error(r.status === 401 ? 'the token was refused (expired or mistyped)' : (r.status === 403 || r.status === 404) ? 'the token is not allowed to write to ' + t.owner + '/' + t.repo + ' (' + msg + ')' : msg);
+    err.status = r.status;
+    throw err;
+  }
+  rememberPath(t, path);
+  return 'https://raw.githubusercontent.com/' + t.owner + '/' + t.repo + '/' + t.branch + '/' + path.split('/').map(encodeURIComponent).join('/');
+}
+let uploadChain = Promise.resolve();
+function queueUpload(fn) {
+  const p = uploadChain.then(fn, fn);
+  uploadChain = p.catch(() => { });
+  return p;
+}
+function uploadItems(items) {
+  return queueUpload(async () => {
+    let t;
+    try { t = await repoTarget(); } catch (e) { log('upload: ' + e.message, 'bad'); return; }
+    const raw = 'https://raw.githubusercontent.com/' + t.owner + '/' + t.repo + '/';
+    const todo = items.filter(it => !it.src.startsWith(raw));
+    if (!todo.length) { log('those pictures are already in ' + t.owner + '/' + t.repo, 'ok'); return; }
+    let ok = 0;
+    for (const it of todo) {
+      let path = nextName(t, it.name, it.blob.type);
+      try {
+        for (let tries = 0; ; tries++) {
+          try {
+            it.src = await ghPut(t, path, it.blob, 'LEM 2.0: add ' + it.name + ' picture');
+            break;
+          } catch (e) {
+            if (e.status !== 422 || tries > 4) throw e;
+            rememberPath(t, path);
+            path = nextName(t, it.name, it.blob.type);
+          }
+        }
+        saveItem(it);
+        ok++;
+        log('uploaded ' + path + ' ✓', 'ok');
+        $('status').textContent = 'uploading to ' + t.owner + '/' + t.repo + ' · ' + ok + '/' + todo.length;
+      } catch (e) {
+        log('upload of "' + it.name + '" failed: ' + e.message, 'bad');
+        if (e.status === 401 || e.status === 403 || e.status === 404) break;
+      }
+      await new Promise(r => setTimeout(r, CONFIG.uploadDelayMs));
+    }
+    log('upload done: ' + ok + ' of ' + todo.length + ' picture' + (todo.length === 1 ? '' : 's') + ' added to ' + t.owner + '/' + t.repo, ok ? 'ok' : 'bad');
+    readyStatus();
+  });
+}
+async function checkToken() {
+  const g = parseGithub($('repoUrl').value);
+  if (!g) { log('put a GitHub repo link in the box first', 'bad'); return; }
+  if (!token()) { log('paste a token first', 'bad'); return; }
+  try {
+    const r = await fetch('https://api.github.com/repos/' + g.owner + '/' + g.repo, { headers: ghHeaders() });
+    if (r.status === 401) throw new Error('GitHub refused the token (expired or mistyped)');
+    if (r.status === 404) throw new Error('the token cannot see ' + g.owner + '/' + g.repo + ' (give it access to this repo)');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (j.permissions && j.permissions.push) log('token works: it can upload to ' + g.owner + '/' + g.repo + ' ✓', 'ok');
+    else log('the token can read ' + g.owner + '/' + g.repo + ' but not write to it: set Contents to "Read and write"', 'bad');
+  } catch (e) { log('token check: ' + e.message, 'bad'); }
+}
+function storeToken() {
+  try {
+    if ($('rememberToken').checked && token()) localStorage.setItem('lem2_token', token());
+    else localStorage.removeItem('lem2_token');
+  } catch (e) { }
+}
+$('ghToken').addEventListener('change', storeToken);
+$('rememberToken').addEventListener('change', storeToken);
+$('checkToken').addEventListener('click', () => { storeToken(); checkToken(); });
+$('forgetToken').addEventListener('click', () => { $('ghToken').value = ''; storeToken(); log('token forgotten', 'ok'); });
+$('autoUpload').addEventListener('change', () => { try { localStorage.setItem('lem2_autoUpload', $('autoUpload').checked ? '1' : ''); } catch (e) { } });
+$('uploadSel').addEventListener('click', () => {
+  const items = lib.filter(it => selected.has(it.id));
+  if (!items.length) { log('select some tiles first (click their pictures)', 'bad'); return; }
+  uploadItems(items);
+});
+async function saveToRepo() {
+  const video = $('kind').value === 'video' && videoFrames.length;
+  if (!video && !lastRaw) { log('make a picture first', 'bad'); return; }
+  const blob = video ? await recordVideo() : await new Promise(r => outCanvas.toBlob(r, 'image/png'));
+  if (!blob) return;
+  await queueUpload(async () => {
+    try {
+      const t = await repoTarget();
+      const folder = (t.path ? t.path + '/' : '') + CONFIG.generatedFolder.replace(/^\/+|\/+$/g, '');
+      const name = fileBase() + '.' + (video ? 'webm' : 'png');
+      let path = folder + '/' + name;
+      for (let k = 2; t.listing.files.includes(path); k++) path = folder + '/' + name.replace(/\.(\w+)$/, '-' + k + '.$1');
+      $('status').textContent = 'uploading to ' + t.owner + '/' + t.repo + ' …';
+      await ghPut(t, path, blob, 'LEM 2.0: ' + (video ? 'video' : 'picture') + ' of ' + (cleanLabel($('prompt').value || 'mix')) + ' (seed ' + $('seed').value + ')');
+      log('saved ' + path + ' to ' + t.owner + '/' + t.repo + ' ✓', 'ok');
+      $('status').textContent = 'saved to github.com/' + t.owner + '/' + t.repo + '/' + path;
+    } catch (e) {
+      log('Save to repo: ' + e.message, 'bad');
+      $('status').textContent = 'Save to repo failed: ' + e.message;
+    }
+  });
+}
+$('saveRepo').addEventListener('click', saveToRepo);
+
+// SLIDERS ----
+const sliderEls = {};
+const groupEls = {};
+for (const [g, label] of Object.entries(CONFIG.groups)) {
+  const d = document.createElement('details');
+  d.className = 'grp';
+  if (g === 'main' || g === 'video') d.open = true;
+  if (g === 'video') d.dataset.kind = 'video';
+  d.innerHTML = '<summary>' + label + '</summary>';
+  $('sliders').appendChild(d);
+  groupEls[g] = d;
+}
+for (const s of CONFIG.sliders) {
+  const wrap = document.createElement('div');
+  wrap.className = 'sl';
+  if (s.kind) wrap.dataset.kind = s.kind;
+  if (s.engine) wrap.dataset.engine = s.engine;
+  wrap.innerHTML = '<div class="sl-top"><span>' + s.label + '</span><b></b></div><input type="range" min="' + s.min + '" max="' + s.max + '" step="' + s.step + '" value="' + s.val + '"><small>' + s.tip + '</small>';
+  groupEls[s.group].appendChild(wrap);
+  const inp = wrap.querySelector('input');
+  const out = wrap.querySelector('b');
+  const upd = () => { out.textContent = inp.value; };
+  inp.addEventListener('input', upd);
+  upd();
+  inp.id = 's_' + s.id;
+  if (s.noMode) inp.dataset.nomode = '1';
+  if (s.live) inp.addEventListener('input', () => regrade());
+  sliderEls[s.id] = inp;
+}
+const val = id => +sliderEls[id].value;
+
+// MODES, SPEEDS AND TIPS ----
+let applyingMode = false;
+for (const [key, m] of Object.entries(CONFIG.modes)) $('mode').add(new Option(m.label, key));
+$('mode').add(new Option('Custom', 'custom'));
+for (const [key, s] of Object.entries(CONFIG.speeds)) $('speed').add(new Option(s.label, key));
+for (const [key, s] of Object.entries(CONFIG.motionStyles)) $('mstyle').add(new Option(s.label, key));
+function applyMode(key) {
+  const m = CONFIG.modes[key];
+  if (!m) return;
+  applyingMode = true;
+  for (const [id, v] of Object.entries(m.values)) {
+    if (!sliderEls[id]) continue;
+    sliderEls[id].value = v;
+    sliderEls[id].dispatchEvent(new Event('input'));
+  }
+  applyingMode = false;
+}
+for (const inp of Object.values(sliderEls)) {
+  inp.addEventListener('input', () => { if (!applyingMode && !inp.dataset.nomode) $('mode').value = 'custom'; });
+}
+$('mode').addEventListener('change', () => applyMode($('mode').value));
+function dots(n) { return '●'.repeat(n) + '○'.repeat(5 - n); }
+function renderTip() {
+  const sp = CONFIG.speeds[$('speed').value];
+  const box = $('modelTip');
+  box.innerHTML = '';
+  const h = document.createElement('div');
+  h.className = 'tip-h';
+  if (typeof useModel === 'function' && useModel()) {
+    h.textContent = 'LEM 2.0 trained model · ' + sp.label + ' · ' + sp.nnSteps + ' Brownian steps';
+    const m = document.createElement('div');
+    m.className = 'tip-m';
+    m.textContent = NN.meta.labels.length + ' names · ' + (NN.ep === 'webgpu' ? 'graphics card' : 'CPU');
+    const ul = document.createElement('ul');
+    for (const t of ['A diffusion model you trained in Colab: it learned to walk pictures back out of Brownian static, one name at a time.', 'Every picture and every video frame starts as pure static. Nothing is copied from the training pictures.', 'Several subjects each grow in their own window of a 512 canvas, like LEM-I-1.3.']) {
+      const li = document.createElement('li');
+      li.textContent = t;
+      ul.appendChild(li);
+    }
+    box.append(h, m, ul);
+    return;
+  }
+  h.textContent = 'LEM 2.0 library · ' + sp.label + ' · ' + sp.steps + ' Brownian steps';
+  const meters = document.createElement('div');
+  meters.className = 'tip-m';
+  meters.textContent = 'Speed ' + dots(sp.dots) + '    Detail ' + dots(6 - sp.dots);
+  const ul = document.createElement('ul');
+  for (const t of ['Pure static is walked down a noise schedule by the posterior-mean denoiser of your pictures: whole pictures while the static is loud, patches after.', 'A PatchMatch-style search finds the few patches that carry the weight at every step, which is why it is so fast.', 'Videos: every frame is a full generation like LEM-I-1.3, spread over all your cores at once.']) {
+    const li = document.createElement('li');
+    li.textContent = t;
+    ul.appendChild(li);
+  }
+  box.append(h, meters, ul);
+}
+$('speed').addEventListener('change', renderTip);
+for (const t of CONFIG.tips) { const li = document.createElement('li'); li.textContent = t; $('tipsList').appendChild(li); }
+function showKind() {
+  const k = $('kind').value;
+  const e = typeof useModel === 'function' && useModel() ? 'model' : 'library';
+  document.querySelectorAll('[data-kind],[data-engine]').forEach(el => {
+    const okKind = !el.dataset.kind || el.dataset.kind === k;
+    const okEngine = !el.dataset.engine || el.dataset.engine === e;
+    el.style.display = okKind && okEngine ? '' : 'none';
+  });
+}
+document.querySelectorAll('#kindSeg button').forEach(b => b.addEventListener('click', () => {
+  $('kind').value = b.dataset.pick;
+  document.querySelectorAll('#kindSeg button').forEach(x => x.classList.toggle('on', x === b));
+  if (b.dataset.pick !== 'video') stopPlayback();
+  showKind();
+}));
+$('speed').value = CONFIG.defaultSpeed;
+$('mode').value = CONFIG.defaultMode;
+applyMode(CONFIG.defaultMode);
+renderTip();
+showKind();
+function updateSmooth() { $('out').classList.toggle('smooth', $('smooth').checked); }
+$('smooth').addEventListener('change', updateSmooth);
+updateSmooth();
+
+// PROMPT ----
+// TF-IDF over character 2-grams and 3-grams, compared with cosine similarity
+function grams(w) {
+  const s = '^' + w + '$';
+  const g = [];
+  for (const n of [2, 3]) for (let i = 0; i + n <= s.length; i++) g.push(s.slice(i, i + n));
+  return g;
+}
+function bestMatch(word, knownList) {
+  const N = knownList.length;
+  const gs = knownList.map(grams);
+  const df = new Map();
+  for (const g of gs) for (const x of new Set(g)) df.set(x, (df.get(x) || 0) + 1);
+  const idf = x => Math.log((N + 1) / ((df.get(x) || 0) + 1)) + 1;
+  const vec = g => {
+    const m = new Map();
+    for (const x of g) m.set(x, (m.get(x) || 0) + 1);
+    let n = 0;
+    for (const [x, c] of m) { const v = c * idf(x); m.set(x, v); n += v * v; }
+    return { m, n: Math.sqrt(n) };
+  };
+  const q = vec(grams(word));
+  let best = null;
+  let bestScore = -1;
+  knownList.forEach((k, i) => {
+    const v = vec(gs[i]);
+    let dot = 0;
+    for (const [x, a] of q.m) { const b = v.m.get(x); if (b) dot += a * b; }
+    const s = dot / ((q.n * v.n) || 1);
+    if (s > bestScore) { bestScore = s; best = k; }
+  });
+  return { word: best, score: bestScore };
+}
+const NUMWORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, dozen: 12, couple: 2, few: 3, several: 4, many: 6 };
+function selectItems(prompt) {
+  const pt = tokens(prompt).filter(t => !CONFIG.stopWords.includes(t) && !/^\d+$/.test(t) && !NUMWORDS[t]);
+  if (!pt.length) return { items: lib.slice(), unknown: [], mapped: [] };
+  const knownList = [...new Set(lib.flatMap(it => tokens(it.name)))];
+  const known = new Set(knownList);
+  const want = new Set();
+  const unknown = [];
+  const mapped = [];
+  for (const t of pt) {
+    if (known.has(t)) { want.add(t); continue; }
+    if (!knownList.length) { unknown.push(t); continue; }
+    const pre = t.length >= 4 ? knownList.filter(k => k.length > t.length && k.startsWith(t)) : [];
+    if (pre.length) { for (const k of pre) want.add(k); mapped.push(t + ' → ' + pre.join(', ')); continue; }
+    const m = bestMatch(t, knownList);
+    if (m.score >= val('fuzzy') || $('guess').checked) { want.add(m.word); mapped.push(t + ' → ' + m.word + ' (' + m.score.toFixed(2) + ')'); }
+    else unknown.push(t);
+  }
+  return { items: lib.filter(it => tokens(it.name).some(t => want.has(t))), unknown, mapped };
+}
+// reads the prompt into subjects with optional counts, such as "2 mango 1 orange"
+function parseSubjects(prompt) {
+  const words = String(prompt).toLowerCase().match(/[a-z]+|\d+/g) || [];
+  const groups = [];
+  const unknown = [];
+  const mapped = [];
+  let pending = null;
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    if (/^\d+$/.test(w)) { pending = Math.min(CONFIG.maxSubjects, +w); continue; }
+    if (w === 'x' && i + 1 < words.length && /^\d+$/.test(words[i + 1]) && groups.length) { groups[groups.length - 1].count = Math.min(CONFIG.maxSubjects, +words[i + 1]); i++; continue; }
+    if (NUMWORDS[w]) { pending = NUMWORDS[w]; continue; }
+    if (CONFIG.stopWords.includes(w)) continue;
+    const sel = selectItems(w);
+    if (!sel.items.length) { unknown.push(w); continue; }
+    for (const m of sel.mapped) mapped.push(m);
+    const key = sel.items.map(it => it.id).sort().join(',');
+    const dup = groups.find(g => g.key === key);
+    if (dup) { if (pending) dup.count = pending; pending = null; continue; }
+    groups.push({ word: w, key, items: sel.items, count: pending });
+    pending = null;
+  }
+  return { groups, unknown, mapped };
+}
+
+// REGIONS ----
+// where each subject lives: Brownian particles that push each other apart (the engine draws the soft regions)
+function planRegions(groups, seed, R) {
+  const rand = mulberry32(seed ^ 0x2545f491);
+  const gauss = makeGauss(mulberry32(seed ^ 0x7f4a7c15));
+  const copies = Math.round(val('copies'));
+  const list = [];
+  for (const g of groups) {
+    const n = g.count != null ? g.count : copies;
+    for (let k = 0; k < n && list.length < CONFIG.maxSubjects; k++) list.push({ word: g.word, items: g.items });
+  }
+  const N = list.length;
+  list.forEach((o, i) => { o.id = i; });
+  if (N === 1) { Object.assign(list[0], { cx: R / 2, cy: R / 2, S: R }); return list; }
+  const size = val('subsize');
+  const spacing = val('spacing');
+  const S0 = R * 0.95 * (size + 0.3) / Math.pow(N, 0.4);
+  list.forEach(o => {
+    o.S = S0 * (0.9 + rand() * 0.2);
+    o.rad = o.S * 0.5;
+    o.cx = R / 2 + gauss() * R * 0.15;
+    o.cy = R / 2 + gauss() * R * 0.15;
+  });
+  const iters = 90;
+  for (let it = 0; it < iters; it++) {
+    const cool = 1 - it / iters;
+    for (const o of list) {
+      o.cx += gauss() * R * 0.015 * cool + (R / 2 - o.cx) * 0.02 * (1.1 - spacing);
+      o.cy += gauss() * R * 0.015 * cool + (R / 2 - o.cy) * 0.02 * (1.1 - spacing);
+    }
+    for (let a = 0; a < N; a++) {
+      for (let b = a + 1; b < N; b++) {
+        const A = list[a];
+        const B = list[b];
+        const dx = B.cx - A.cx;
+        const dy = B.cy - A.cy;
+        const dist = Math.sqrt(dx * dx + dy * dy) || 0.001;
+        const minD = (A.rad + B.rad) * (0.35 + 0.6 * spacing);
+        if (dist < minD) {
+          const push = (minD - dist) / 2;
+          A.cx -= dx / dist * push; B.cx += dx / dist * push;
+          A.cy -= dy / dist * push; B.cy += dy / dist * push;
+        }
+      }
+    }
+    for (const o of list) {
+      const m = o.S * 0.25;
+      o.cx = clampN(o.cx, m, R - m);
+      o.cy = clampN(o.cy, m, R - m);
+    }
+  }
+  return list;
+}
+
+// WORKER POOL ----
+// one frame per worker at a time; pictures are sent to a worker only the first time it needs them
+const pool = {
+  workers: [],
+  W: 0,
+  local: false,
+  nextId: 1,
+  waiting: new Map(),
+  queue: [],
+  stamp: 0,
+  ready: null,
+  lastError: '',
+  init() {
+    if (this.ready) return this.ready;
+    this.ready = (async () => {
+      const W = Math.max(1, Math.min(CONFIG.maxWorkers, navigator.hardwareConcurrency || 4));
+      let ok = false;
+      try {
+        const code = 'const handle=(' + makeEngine.toString() + ')((r,t)=>self.postMessage(r,t||[]));self.onmessage=e=>{try{handle(e.data)}catch(err){self.postMessage({type:"error",id:e.data.id,message:String((err&&err.message)||err),stack:String((err&&err.stack)||"").split("\\n").slice(0,3).join(" | ")})}};';
+        const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+        for (let i = 0; i < W; i++) {
+          const slot = { w: new Worker(url), has: new Map(), busy: false };
+          slot.w.onmessage = e => this.onMsg(e.data);
+          slot.w.onerror = e => { if (e.preventDefault) e.preventDefault(); this.fail(slot, e.message || 'the browser did not say why'); };
+          this.workers.push(slot);
+        }
+        // every worker has to answer once before it gets real work; if they are blocked, the page does the work itself
+        this.starting = true;
+        const acks = this.workers.map(slot => new Promise(res => {
+          const id = this.nextId++;
+          this.waiting.set(id, { resolve: res, slot });
+          slot.w.postMessage({ type: 'init', id });
+        }));
+        ok = await Promise.race([Promise.all(acks).then(a => a.every(Boolean)), new Promise(r => setTimeout(() => r(false), 4000))]);
+        this.starting = false;
+      } catch (e) {
+        ok = false;
+      }
+      if (!ok) {
+        this.starting = false;
+        for (const s of this.workers) { try { s.w.terminate(); } catch (e) { } }
+        this.waiting.clear();
+        const eng = makeEngine(r => this.onMsg(r));
+        this.workers = [{ w: { postMessage: m => setTimeout(() => { try { eng(m); } catch (e) { this.onMsg({ type: 'error', id: m.id, message: e.message, stack: String(e.stack || '').split('\n').slice(0, 3).join(' | ') }); } }, 0), terminate() { } }, has: new Map(), busy: false }];
+        this.local = true;
+        log('background workers are blocked where this page is open, so the page does the work itself (slower, and it pauses while it works). Opening the file straight in Chrome or Edge fixes this.', 'bad');
+      }
+      this.W = this.workers.length;
+    })();
+    return this.ready;
+  },
+  onMsg(m) {
+    if (m.type === 'error') {
+      this.lastError = m.message;
+      log('engine error: ' + m.message + (m.stack ? ' · ' + m.stack : ''), 'bad');
+    }
+    const job = this.waiting.get(m.id);
+    if (!job) return;
+    if (m.type === 'prog') { if (job.onProg) job.onProg(m); return; }
+    if (m.type === 'error') {
+      this.waiting.delete(m.id);
+      job.slot.busy = false;
+      job.resolve(null);
+      this.pump();
+      return;
+    }
+    if (m.type === 'done') {
+      this.waiting.delete(m.id);
+      job.slot.busy = false;
+      job.resolve(m);
+      this.pump();
+    }
+  },
+  // a worker that crashes (usually out of memory) gives back its job empty instead of hanging
+  fail(slot, msg) {
+    this.lastError = msg;
+    slot.dead = true;
+    slot.busy = false;
+    slot.has.clear();
+    for (const [id, j] of this.waiting) if (j.slot === slot) { this.waiting.delete(id); j.resolve(null); }
+    if (this.starting) return;
+    log('a background worker stopped (' + msg + '), so its work moves onto the page', 'bad');
+    if (this.workers.every(w => w.dead)) { for (const q of this.queue) q.resolve(null); this.queue = []; }
+    this.pump();
+  },
+  async submit(job, data, onProg) {
+    await this.init();
+    const r = await new Promise(resolve => { this.queue.push({ job, data, onProg, resolve }); this.pump(); });
+    if (r || stopFlag || this.local) return r;
+    log('retrying that ' + (job.video ? 'frame' : 'picture') + ' on the page itself …', 'bad');
+    return this.runHere(job, data, onProg);
+  },
+  // the same engine on the page, used when a background worker fails
+  runHere(job, data, onProg) {
+    return new Promise(resolve => {
+      const eng = makeEngine(m => {
+        if (m.type === 'prog' && onProg) onProg(m);
+        if (m.type === 'done' && m.id === 1) resolve(m);
+      });
+      setTimeout(() => {
+        try {
+          const keys = new Set();
+          for (const s of job.subjects) for (const k of s.keys) keys.add(k);
+          eng({ type: 'img', id: 0, items: [...keys].map(k => ({ key: k, R: job.R, data: data.get(k) })) });
+          eng({ type: 'frame', id: 1, job });
+        } catch (e) {
+          this.lastError = e.message;
+          showError('engine: ' + e.message + ' · ' + String(e.stack || '').split('\n').slice(0, 3).join(' | '));
+          resolve(null);
+        }
+      }, 0);
+    });
+  },
+  pump() {
+    for (const slot of this.workers) {
+      if (slot.busy || slot.dead || !this.queue.length) continue;
+      const q = this.queue.shift();
+      slot.busy = true;
+      const keys = new Set();
+      for (const s of q.job.subjects) for (const k of s.keys) keys.add(k);
+      const items = [];
+      for (const k of keys) {
+        if (!slot.has.has(k)) items.push({ key: k, R: q.job.R, data: q.data.get(k) });
+        slot.has.set(k, ++this.stamp);
+      }
+      const id = this.nextId++;
+      this.waiting.set(id, { resolve: q.resolve, onProg: q.onProg, slot });
+      try {
+        if (items.length) slot.w.postMessage({ type: 'img', id: 0, items });
+        if (slot.has.size > CONFIG.workerImageCap) {
+          const old = [...slot.has.entries()].filter(e => !keys.has(e[0])).sort((a, b) => a[1] - b[1]).slice(0, slot.has.size - CONFIG.workerImageCap).map(e => e[0]);
+          for (const k of old) slot.has.delete(k);
+          if (old.length) slot.w.postMessage({ type: 'drop', id: 0, keys: old });
+        }
+        slot.w.postMessage({ type: 'frame', id, job: q.job });
+      } catch (e) {
+        this.fail(slot, e.message);
+      }
+    }
+  },
+  // Stop: the workers are mid-frame, so they are simply replaced
+  reset() {
+    for (const s of this.workers) { try { s.w.terminate(); } catch (e) { } }
+    this.workers = [];
+    this.W = 0;
+    this.ready = null;
+    this.local = false;
+    for (const j of this.waiting.values()) j.resolve(null);
+    this.waiting.clear();
+    for (const q of this.queue) q.resolve(null);
+    this.queue = [];
+  }
+};
+
+// JOBS ----
+function pow2(v) { return Math.pow(2, Math.round(Math.log2(v))); }
+function buildOpt(R, seed) {
+  const sp = CONFIG.speeds[$('speed').value] || CONFIG.speeds.fast;
+  const pF = clampN(pow2(R / 32 * [0.5, 1, 2][Math.round(val('detail')) - 1]), 4, R / 8);
+  const plan = [...new Set([Math.min(R / 4, pF * 4), Math.min(R / 4, pF * 2), pF])];
+  const structure = Math.max(0.05, val('structure'));
+  return {
+    steps: sp.steps, iters: sp.iters, M: sp.M, rand: sp.rand, denseLast: sp.denseLast, polish: sp.polish, polishSigma: 0.03,
+    sMax: val('startNoise'), sMin: CONFIG.sigmaMin, rho: CONFIG.rho,
+    chaos: val('chaos'), kappa: val('creativity') * 0.6, fade: val('crisp'),
+    sigG: Math.exp(Math.log(4.5) + (Math.log(0.2) - Math.log(4.5)) * structure),
+    layout: val('layout') * CONFIG.layoutGain, originality: val('originality'), origMinP: pF * 2,
+    plan, planCurve: 0.6, scales: CONFIG.scales, flip: $('flip').checked, cut: -4.6,
+    staticColor: val('staticColor'), staticBlobs: val('staticBlobs'), soft: val('soft13'), wobble: val('wobble'),
+    wholeRes: Math.min(R, CONFIG.wholeRes), blend: 1, seed
+  };
+}
+// the prompt becomes subjects, each with its own pictures (picked by the seed) and a place on the canvas
+async function makePlan(prompt, seed, R) {
+  const parsed = parseSubjects(prompt);
+  const sel = selectItems(prompt);
+  let groups = parsed.groups;
+  if (!groups.length) {
+    if (!sel.items.length) return null;
+    groups = [{ word: 'mix', items: sel.items, count: null }];
+  }
+  const inst = planRegions(groups, seed, R);
+  const data = new Map();
+  const pics = Math.round(val('pics'));
+  for (const I of inst) {
+    I.picks = shuffled(I.items, mulberry32(seed * 31 + I.id * 7919 + 17)).slice(0, pics);
+    for (const it of I.picks) data.set(it.id + '_' + R, await getArray(it, R));
+  }
+  return { inst, data, parsed, sel };
+}
+function subjectsFor(inst, R, fr) {
+  return inst.map((I, k) => {
+    const m = fr ? fr[k] : { dx: 0, dy: 0, z: 1 };
+    return { keys: I.picks.map(it => it.id + '_' + R), cx0: I.cx, cy0: I.cy, S0: I.S, cx: I.cx + m.dx, cy: I.cy + m.dy, S: I.S * m.z, wobSeed: 7000 + I.id * 13 };
+  });
+}
+
+// DRAWING ----
+const outCanvas = $('out');
+const octx = outCanvas.getContext('2d');
+function putRGBA(rgba, R, ctx) {
+  const c = ctx || octx;
+  if (c.canvas.width !== R) c.canvas.width = c.canvas.height = R;
+  c.putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer || rgba), R, R), 0, 0);
+}
+function rgbaCanvas(rgba, R) {
+  const c = document.createElement('canvas');
+  c.width = c.height = R;
+  putRGBA(rgba, R, c.getContext('2d'));
+  return c;
+}
+function showStatic(R, msg) {
+  const gauss = makeGauss(mulberry32(+$('seed').value || 1));
+  const img = octx.createImageData(R, R);
+  outCanvas.width = outCanvas.height = R;
+  for (let i = 0; i < R * R; i++) {
+    for (let c = 0; c < 3; c++) img.data[i * 4 + c] = clampN((0.5 + gauss() * 0.25) * 255, 0, 255);
+    img.data[i * 4 + 3] = 255;
+  }
+  octx.putImageData(img, 0, 0);
+  $('status').textContent = msg;
+}
+
+// LOOK ----
+let lastRaw = null;
+let videoRaw = [];
+let videoFrames = [];
+let playTimer = null;
+const clamp255 = v => v < 0 ? 0 : (v > 255 ? 255 : v);
+function gradeCanvas(src, seed) {
+  const R = src.width;
+  const b = val('bright'), ct = val('contrast'), sat = val('sat'), hue = val('hue'), gr = val('grain'), sharp = val('sharp'), vig = val('vignette');
+  const px = Math.round(val('pixel'));
+  const c = document.createElement('canvas');
+  c.width = c.height = R;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (px > 1) {
+    const sz = Math.max(1, Math.round(R / px));
+    const sm = document.createElement('canvas');
+    sm.width = sm.height = sz;
+    sm.getContext('2d').drawImage(src, 0, 0, sz, sz);
+    g.imageSmoothingEnabled = false;
+    g.drawImage(sm, 0, 0, R, R);
+  } else {
+    g.drawImage(src, 0, 0);
+  }
+  if (b === 1 && ct === 1 && sat === 1 && hue === 0 && gr === 0 && sharp === 0 && vig === 0) return c;
+  const img = g.getImageData(0, 0, R, R);
+  const d = img.data;
+  if (sharp > 0) {
+    const orig = new Uint8ClampedArray(d);
+    for (let y = 0; y < R; y++) {
+      const ym = Math.max(0, y - 1), yp = Math.min(R - 1, y + 1);
+      for (let x = 0; x < R; x++) {
+        const xm = Math.max(0, x - 1), xp = Math.min(R - 1, x + 1);
+        for (let ch = 0; ch < 3; ch++) {
+          const avg = (orig[(ym * R + xm) * 4 + ch] + orig[(ym * R + x) * 4 + ch] + orig[(ym * R + xp) * 4 + ch] + orig[(y * R + xm) * 4 + ch] + orig[(y * R + x) * 4 + ch] + orig[(y * R + xp) * 4 + ch] + orig[(yp * R + xm) * 4 + ch] + orig[(yp * R + x) * 4 + ch] + orig[(yp * R + xp) * 4 + ch]) / 9;
+          const v = orig[(y * R + x) * 4 + ch];
+          d[(y * R + x) * 4 + ch] = v + sharp * 1.5 * (v - avg);
+        }
+      }
+    }
+  }
+  const a = hue * Math.PI / 180;
+  const cs = Math.cos(a), sn = Math.sin(a);
+  const H = [0.213 + cs * 0.787 - sn * 0.213, 0.715 - cs * 0.715 - sn * 0.715, 0.072 - cs * 0.072 + sn * 0.928, 0.213 - cs * 0.213 + sn * 0.143, 0.715 + cs * 0.285 + sn * 0.140, 0.072 - cs * 0.072 - sn * 0.283, 0.213 - cs * 0.213 - sn * 0.787, 0.715 - cs * 0.715 + sn * 0.715, 0.072 + cs * 0.928 + sn * 0.072];
+  const S = [0.213 + 0.787 * sat, 0.715 - 0.715 * sat, 0.072 - 0.072 * sat, 0.213 - 0.213 * sat, 0.715 + 0.285 * sat, 0.072 - 0.072 * sat, 0.213 - 0.213 * sat, 0.715 - 0.715 * sat, 0.072 + 0.928 * sat];
+  const m = new Float32Array(9);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 3; k++) m[r * 3 + k] = b * (S[r * 3] * H[k] + S[r * 3 + 1] * H[3 + k] + S[r * 3 + 2] * H[6 + k]);
+  const rand = mulberry32(seed);
+  const amp = gr * 28;
+  for (let i = 0; i < d.length; i += 4) {
+    const r = d[i], gg = d[i + 1], bb = d[i + 2];
+    let nr = (m[0] * r + m[1] * gg + m[2] * bb - 128) * ct + 128;
+    let ng = (m[3] * r + m[4] * gg + m[5] * bb - 128) * ct + 128;
+    let nb = (m[6] * r + m[7] * gg + m[8] * bb - 128) * ct + 128;
+    if (vig > 0) {
+      const pxi = i / 4;
+      const dx = ((pxi % R) / R - 0.5) * 2;
+      const dy = (Math.floor(pxi / R) / R - 0.5) * 2;
+      const v = 1 - vig * 0.6 * (dx * dx + dy * dy);
+      nr *= v; ng *= v; nb *= v;
+    }
+    if (amp) { const n = (rand() - 0.5) * 2 * amp; nr += n; ng += n; nb += n; }
+    d[i] = clamp255(nr); d[i + 1] = clamp255(ng); d[i + 2] = clamp255(nb);
+  }
+  g.putImageData(img, 0, 0);
+  return c;
+}
+function showRaw(canvas, seed) {
+  lastRaw = { canvas, seed };
+  const g = gradeCanvas(canvas, seed);
+  if (outCanvas.width !== g.width) outCanvas.width = outCanvas.height = g.width;
+  octx.drawImage(g, 0, 0);
+}
+function regrade() {
+  if (running) return;
+  if ($('kind').value === 'video' && videoRaw.length) {
+    videoFrames = videoRaw.map((c, i) => gradeCanvas(c, 1000 + i));
+    if (!playTimer) startPlayback();
+  } else if (lastRaw) {
+    showRaw(lastRaw.canvas, lastRaw.seed);
+  }
+}
+function stopPlayback() {
+  if (playTimer) { clearInterval(playTimer); playTimer = null; }
+}
+function startPlayback() {
+  stopPlayback();
+  if (!videoFrames.length) return;
+  let i = 0;
+  const show = () => {
+    const f = videoFrames[i % videoFrames.length];
+    if (outCanvas.width !== f.width) outCanvas.width = outCanvas.height = f.width;
+    octx.drawImage(f, 0, 0);
+    i++;
+  };
+  show();
+  playTimer = setInterval(show, 1000 / val('fps'));
+}
+
+// TRAINED MODEL ----
+// the model trained in Colab (LEM-2.0-train.ipynb) runs here with ONNX Runtime Web: on the graphics card through WebGPU when it can, otherwise on the CPU
+var NN = { meta: null, unet: null, dec: null, ep: '', emb: null, D: 0, Lm: 32, from: '' };
+let ortLoading = null;
+function ortBase() {
+  return window.LEM_ORT_BASE || CONFIG.ortBase;
+}
+function loadOrt() {
+  if (window.ort) return Promise.resolve();
+  if (ortLoading) return ortLoading;
+  ortLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = ortBase() + 'ort.min.js';
+    s.onload = () => {
+      ort.env.wasm.wasmPaths = ortBase();
+      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+      ort.env.logLevel = 'error';
+      res();
+    };
+    s.onerror = () => { ortLoading = null; rej(new Error('could not load ONNX Runtime from ' + ortBase())); };
+    document.head.appendChild(s);
+  });
+  return ortLoading;
+}
+async function makeSession(bytes) {
+  const eps = [];
+  if (navigator.gpu && CONFIG.useWebGPU) eps.push('webgpu');
+  eps.push('wasm');
+  let last = null;
+  for (const ep of eps) {
+    try {
+      const s = await ort.InferenceSession.create(bytes.slice(0), { executionProviders: [ep], graphOptimizationLevel: 'all' });
+      return { s, ep };
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('no way to run the model here');
+}
+function b64floats(s) {
+  const bin = atob(s);
+  const u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  return new Float32Array(u8.buffer);
+}
+function modelStatus(msg, cls) {
+  const el = $('modelStatus');
+  el.textContent = msg;
+  el.className = 'tip-m ' + (cls || '');
+}
+async function nnLoad(metaText, unetBytes, decBytes, from) {
+  const meta = JSON.parse(metaText);
+  if (meta.format !== 'lem-flow-1') throw new Error('this is not a LEM 2.0 model file (format ' + meta.format + ')');
+  modelStatus('starting the model …');
+  await loadOrt();
+  const u = await makeSession(new Uint8Array(unetBytes));
+  const d = await makeSession(new Uint8Array(decBytes));
+  NN.meta = meta;
+  NN.unet = u.s;
+  NN.dec = d.s;
+  NN.ep = u.ep;
+  NN.emb = b64floats(meta.embeddings);
+  NN.D = meta.cond_dim;
+  NN.Lm = meta.latent_size;
+  NN.from = from;
+  // the first run on a graphics card builds its programs, so it is done now instead of on the first picture
+  const Lm = NN.Lm;
+  const x = new Float32Array(2 * 4 * Lm * Lm);
+  await NN.unet.run({ x: new ort.Tensor('float32', x, [2, 4, Lm, Lm]), t: new ort.Tensor('float32', new Float32Array([0.5, 0.5]), [2]), c: new ort.Tensor('float32', NN.emb.slice(0, 2 * NN.D), [2, NN.D]) });
+  modelStatus('model ready · ' + meta.labels.length + ' names · ' + (meta.weights / 1e6).toFixed(0) + 'M weights · ' + (meta.steps || 0) + ' training steps · runs on ' + (NN.ep === 'webgpu' ? 'the graphics card (WebGPU)' : 'the CPU (slower: this browser has no WebGPU)') + ' · from ' + from, 'ok');
+  log('trained model loaded (' + meta.labels.length + ' names: ' + meta.labels.slice(0, 12).join(', ') + (meta.labels.length > 12 ? ' …' : '') + ')', 'ok');
+  if (!localStorage.getItem('lem2_engine')) $('engineSel').value = 'model';
+  showKind();
+  renderTip();
+  readyStatus();
+}
+async function fetchBytes(url, label) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('HTTP ' + r.status + ' for ' + url.split('/').pop());
+  const total = +r.headers.get('content-length') || 0;
+  if (!r.body || !total) return new Uint8Array(await r.arrayBuffer());
+  const reader = r.body.getReader();
+  const out = new Uint8Array(total);
+  let got = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (got + value.length > out.length) return new Uint8Array(await new Blob([out.slice(0, got), value]).arrayBuffer());
+    out.set(value, got);
+    got += value.length;
+    modelStatus('downloading ' + label + ' · ' + Math.round(got / 1e6) + ' / ' + Math.round(total / 1e6) + ' MB');
+  }
+  return got === total ? out : out.slice(0, got);
+}
+// a model from a link (a repo folder), kept in this browser so it loads instantly next time and works offline
+async function nnFromUrl(base) {
+  base = String(base).trim();
+  const gm = base.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+?)(?:\/tree\/([^/]+)(\/.*)?)?\/?$/);
+  if (gm) base = 'https://raw.githubusercontent.com/' + gm[1] + '/' + gm[2] + '/' + (gm[3] || 'main') + (gm[4] || '');
+  base = base.replace(/\/?$/, '/');
+  let metaText = null;
+  try {
+    const r = await fetch(base + 'lem_model.json', { cache: 'no-store' });
+    if (r.ok) metaText = await r.text();
+  } catch (e) { }
+  const all = ((await modelsAll()) || []).filter(m => m.base === base).sort((a, b) => b.t - a.t);
+  if (!metaText) {
+    if (all.length) { await nnLoad(all[0].meta, await all[0].unet.arrayBuffer(), await all[0].dec.arrayBuffer(), 'this browser (offline copy)'); return; }
+    throw new Error('no trained model at ' + base + ' yet. Train one with LEM-2.0-train.ipynb, or use Load model files.');
+  }
+  const meta = JSON.parse(metaText);
+  const key = base + '|' + meta.date + '|' + meta.steps;
+  const hit = all.find(m => m.key === key);
+  if (hit) { await nnLoad(hit.meta, await hit.unet.arrayBuffer(), await hit.dec.arrayBuffer(), base.replace('https://raw.githubusercontent.com/', '')); return; }
+  const u = await fetchBytes(base + (meta.unet || 'lem_unet.onnx'), 'the model');
+  const d = await fetchBytes(base + (meta.decoder || 'lem_decoder.onnx'), 'the decoder');
+  for (const old of all) modelDelete(old.key);
+  modelPut({ key, base, t: Date.now(), meta: metaText, unet: new Blob([u]), dec: new Blob([d]) });
+  await nnLoad(metaText, u, d, base.replace('https://raw.githubusercontent.com/', ''));
+}
+async function nnFromFiles(list) {
+  const fs = [...list];
+  const jf = fs.find(f => /\.json$/i.test(f.name));
+  if (!jf) throw new Error('pick all three files: lem_model.json, lem_unet.onnx and lem_decoder.onnx');
+  const metaText = await jf.text();
+  const meta = JSON.parse(metaText);
+  const uf = fs.find(f => f.name === meta.unet) || fs.find(f => /unet.*\.onnx$/i.test(f.name));
+  const df = fs.find(f => f.name === meta.decoder) || fs.find(f => /dec.*\.onnx$/i.test(f.name));
+  if (!uf || !df) throw new Error('pick all three files: lem_model.json, lem_unet.onnx and lem_decoder.onnx');
+  const u = new Uint8Array(await uf.arrayBuffer());
+  const d = new Uint8Array(await df.arrayBuffer());
+  const key = 'files|' + meta.date + '|' + meta.steps;
+  for (const old of ((await modelsAll()) || []).filter(m => m.base === 'files')) modelDelete(old.key);
+  modelPut({ key, base: 'files', t: Date.now(), meta: metaText, unet: new Blob([u]), dec: new Blob([d]) });
+  try { localStorage.setItem('lem2_model_src', 'files'); } catch (e) { }
+  await nnLoad(metaText, u, d, 'your files');
+}
+$('loadModel').addEventListener('click', async () => {
+  try {
+    try { localStorage.setItem('lem2_model_src', 'url'); localStorage.setItem('lem2_model_url', $('modelUrl').value.trim()); } catch (e) { }
+    await nnFromUrl($('modelUrl').value.trim() || CONFIG.modelUrl);
+  } catch (e) { modelStatus(e.message, 'bad'); }
+});
+$('modelFiles').addEventListener('change', async e => {
+  try { await nnFromFiles(e.target.files); } catch (err) { modelStatus(err.message, 'bad'); }
+  e.target.value = '';
+});
+$('engineSel').addEventListener('change', () => {
+  try { localStorage.setItem('lem2_engine', $('engineSel').value); } catch (e) { }
+  showKind();
+  renderTip();
+  readyStatus();
+});
+function useModel() {
+  return !!(NN && NN.unet) && $('engineSel').value === 'model';
+}
+
+// prompt words become model names: exact name, then names that start with it, then any name with that word, then the closest by TF-IDF
+function nnMatch(word, seed) {
+  const L = NN.meta.labels;
+  const w = cleanLabel(word);
+  const pick = arr => arr[Math.floor(mulberry32(seed)() * arr.length)];
+  let hit = L.map((l, i) => l === w ? i : -1).filter(i => i >= 0);
+  if (!hit.length && w.endsWith('s')) hit = L.map((l, i) => l === w.slice(0, -1) ? i : -1).filter(i => i >= 0);
+  if (!hit.length) hit = L.map((l, i) => l === w + 's' || l === w + 'es' ? i : -1).filter(i => i >= 0);
+  if (hit.length) return { ids: hit, how: '' };
+  const wt = tokens(w);
+  hit = L.map((l, i) => l.startsWith(w + ' ') ? i : -1).filter(i => i >= 0);
+  if (!hit.length) hit = L.map((l, i) => tokens(l).some(t => wt.includes(t)) ? i : -1).filter(i => i >= 0);
+  if (hit.length) return { ids: [pick(hit)], how: word + ' → ' + L[hit[0]] + (hit.length > 1 ? ' (one of ' + hit.length + ')' : '') };
+  const m = bestMatch(w, L);
+  return { ids: [L.indexOf(m.word)], how: word + ' → ' + m.word + ' (closest, ' + m.score.toFixed(2) + ')' };
+}
+function nnParse(prompt, seed) {
+  const raw = String(prompt).toLowerCase();
+  const words = raw.match(/[a-z]+|\d+/g) || [];
+  const plain = words.filter(w => !/^\d+$/.test(w) && !NUMWORDS[w] && !CONFIG.stopWords.includes(w));
+  const mapped = [];
+  const L = NN.meta.labels;
+  // a whole phrase like "golden apple" or "mango red" is one name if it reads like one
+  if (plain.length >= 2 && !/\d/.test(raw) && !words.some(w => NUMWORDS[w])) {
+    const m = bestMatch(plain.join(' '), L);
+    if (m.score >= 0.72) return { groups: [{ word: m.word, ids: [L.indexOf(m.word)], count: null }], mapped: m.word === plain.join(' ') ? [] : [plain.join(' ') + ' → ' + m.word] };
+  }
+  const groups = [];
+  let pending = null;
+  for (const w of words) {
+    if (/^\d+$/.test(w)) { pending = Math.min(CONFIG.maxSubjects, +w); continue; }
+    if (NUMWORDS[w]) { pending = NUMWORDS[w]; continue; }
+    if (CONFIG.stopWords.includes(w)) continue;
+    const r = nnMatch(w, seed + groups.length * 101);
+    if (r.how) mapped.push(r.how);
+    groups.push({ word: L[r.ids[0]], ids: r.ids, count: pending });
+    pending = null;
+  }
+  if (!groups.length) groups.push({ word: L[Math.floor(mulberry32(seed)() * L.length)], ids: null, count: null, random: true });
+  return { groups, mapped };
+}
+// the name vector a subject grows from; Creativity mixes in a little of a random other name
+function nnCond(ids, seed) {
+  const D = NN.D;
+  const c = new Float32Array(D);
+  const L = NN.meta.labels.length;
+  const rand = mulberry32(seed);
+  const use = ids && ids.length ? ids : [Math.floor(rand() * L)];
+  for (const i of use) for (let k = 0; k < D; k++) c[k] += NN.emb[i * D + k] / use.length;
+  const cr = val('creativity') * 0.5;
+  if (cr > 0) {
+    const o = Math.floor(rand() * L);
+    for (let k = 0; k < D; k++) c[k] = (1 - cr) * c[k] + cr * NN.emb[o * D + k];
+  }
+  return c;
+}
+function gaussArr(n, seed) {
+  const g = makeGauss(mulberry32(seed));
+  const a = new Float32Array(n);
+  for (let i = 0; i < n; i++) a[i] = g();
+  return a;
+}
+// one picture being grown: its latent, the windows where each name grows, and the static each window starts from
+function nnCanvas(L, wins, seed, theta, scene) {
+  const C = 4;
+  const Lm = NN.Lm;
+  const x = gaussArr(C * L * L, seed * 7 + 1);
+  const ct = Math.cos(theta || 0);
+  const st = Math.sin(theta || 0);
+  for (const w of wins) {
+    if (w.fill) continue;
+    // every subject carries its own static, so in a video the same subject is grown from the same static as it moves
+    const z0 = gaussArr(C * Lm * Lm, seed * 131 + w.k * 977 + 5);
+    const z1 = st ? gaussArr(C * Lm * Lm, seed * 131 + w.k * 977 + 6) : null;
+    for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) for (let a = 0; a < Lm; a++) {
+      const q = (ch * Lm + b) * Lm + a;
+      x[(ch * L + w.y + b) * L + w.x + a] = ct * z0[q] + (z1 ? st * z1[q] : 0);
+    }
+  }
+  return { L, wins, seed, x, bg: L === Lm || scene ? 0 : CONFIG.bgWeight };
+}
+// the Brownian walk back from static: every step the model says which way the picture lies, for every window, with and without its name
+async function nnSample(canvases, steps, onStep) {
+  const C = 4;
+  const Lm = NN.Lm;
+  const D = NN.D;
+  const meta = NN.meta;
+  const g = val('guidance');
+  const eta = val('chaos') * 0.6;
+  const shift = CONFIG.timeShift;
+  const ts = [];
+  for (let i = 0; i <= steps; i++) { const t = 1 - i / steps; ts.push(shift * t / (1 + (shift - 1) * t)); }
+  const bump = new Float32Array(Lm);
+  for (let i = 0; i < Lm; i++) bump[i] = Math.pow(Math.sin(Math.PI * (i + 0.5) / Lm), 2);
+  const nullC = NN.emb.subarray(meta.null * D, (meta.null + 1) * D);
+  const white = meta.white;
+  const wins = [];
+  for (const cv of canvases) for (const w of cv.wins) wins.push({ cv, w });
+  const B = wins.length * 2;
+  const xs = new Float32Array(B * C * Lm * Lm);
+  const cs = new Float32Array(B * D);
+  wins.forEach((it, q) => { cs.set(it.w.c, 2 * q * D); cs.set(nullC, (2 * q + 1) * D); });
+  const per = C * Lm * Lm;
+  // on the CPU each run blocks the page, so it is done in small pieces with a breath in between
+  const maxB = NN.ep === 'webgpu' ? CONFIG.maxBatch : 2;
+  for (let i = 0; i < steps; i++) {
+    if (stopFlag) return null;
+    const t = ts[i];
+    const tn = ts[i + 1];
+    wins.forEach((it, q) => {
+      const { cv, w } = it;
+      const L = cv.L;
+      for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) {
+        const src = (ch * L + w.y + b) * L + w.x;
+        const dst = (ch * Lm + b) * Lm;
+        xs.set(cv.x.subarray(src, src + Lm), 2 * q * per + dst);
+        xs.set(cv.x.subarray(src, src + Lm), (2 * q + 1) * per + dst);
+      }
+    });
+    const vout = new Float32Array(B * per);
+    for (let s0 = 0; s0 < B; s0 += maxB) {
+      const n = Math.min(maxB, B - s0);
+      const r = await NN.unet.run({
+        x: new ort.Tensor('float32', xs.slice(s0 * per, (s0 + n) * per), [n, C, Lm, Lm]),
+        t: new ort.Tensor('float32', new Float32Array(n).fill(t), [n]),
+        c: new ort.Tensor('float32', cs.slice(s0 * D, (s0 + n) * D), [n, D])
+      });
+      vout.set(r.v.data, s0 * per);
+      if (NN.ep !== 'webgpu') await new Promise(res => setTimeout(res, 0));
+    }
+    let q = 0;
+    for (const cv of canvases) {
+      const L = cv.L;
+      const num = new Float32Array(C * L * L);
+      const den = new Float32Array(L * L);
+      for (const w of cv.wins) {
+        const vc = 2 * q * per;
+        const vu = (2 * q + 1) * per;
+        const wf = w.wf || 1;
+        for (let b = 0; b < Lm; b++) for (let a = 0; a < Lm; a++) {
+          const wt = bump[a] * bump[b] * wf;
+          const p = (w.y + b) * L + w.x + a;
+          den[p] += wt;
+          for (let ch = 0; ch < C; ch++) {
+            const o = (ch * Lm + b) * Lm + a;
+            const u = vout[vu + o];
+            num[ch * L * L + p] += wt * (u + g * (vout[vc + o] - u));
+          }
+        }
+        q++;
+      }
+      // away from every subject the picture is pulled toward the plain white the training pictures sit on
+      if (cv.bg > 0) {
+        for (let p = 0; p < L * L; p++) {
+          den[p] += cv.bg;
+          for (let ch = 0; ch < C; ch++) num[ch * L * L + p] += cv.bg * (cv.x[ch * L * L + p] - white[ch]) / Math.max(t, 1e-3);
+        }
+      }
+      const xi = eta > 0 && tn > 0 ? gaussArr(C * L * L, cv.seed * 3 + i * 7919 + 11) : null;
+      if (xi) {
+        for (const w of cv.wins) {
+          if (w.fill) continue;
+          const zk = gaussArr(C * Lm * Lm, cv.seed * 17 + w.k * 6151 + i * 7919 + 13);
+          for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) for (let a = 0; a < Lm; a++) xi[(ch * L + w.y + b) * L + w.x + a] = zk[(ch * Lm + b) * Lm + a];
+        }
+      }
+      const k1 = Math.sqrt(1 - eta * eta);
+      for (let p = 0; p < L * L; p++) {
+        const dn = den[p];
+        for (let ch = 0; ch < C; ch++) {
+          const j = ch * L * L + p;
+          const v = num[j] / dn;
+          if (xi) {
+            const x0 = cv.x[j] - t * v;
+            const e = cv.x[j] + (1 - t) * v;
+            cv.x[j] = (1 - tn) * x0 + tn * (k1 * e + eta * xi[j]);
+          } else {
+            cv.x[j] += (tn - t) * v;
+          }
+        }
+      }
+    }
+    if (onStep) onStep(i + 1, steps, t);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return canvases;
+}
+// latent to a rough picture with one 4x3 colour guess: the live preview while the static clears
+function nnPreview(cv, ctx) {
+  const L = cv.L;
+  const M = NN.meta.preview;
+  const img = new ImageData(L, L);
+  for (let p = 0; p < L * L; p++) {
+    for (let c = 0; c < 3; c++) {
+      let v = M[4][c];
+      for (let ch = 0; ch < 4; ch++) v += cv.x[ch * L * L + p] * M[ch][c];
+      img.data[p * 4 + c] = clamp255(v * 255);
+    }
+    img.data[p * 4 + 3] = 255;
+  }
+  const tmp = document.createElement('canvas');
+  tmp.width = tmp.height = L;
+  tmp.getContext('2d').putImageData(img, 0, 0);
+  const S = L * 8;
+  if (ctx.canvas.width !== S) ctx.canvas.width = ctx.canvas.height = S;
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(tmp, 0, 0, S, S);
+}
+// TAESD's decoder turns the finished latents into pictures
+async function nnDecode(canvases) {
+  const meta = NN.meta;
+  const out = [];
+  for (const cv of canvases) {
+    const L = cv.L;
+    const z = new Float32Array(4 * L * L);
+    for (let ch = 0; ch < 4; ch++) for (let p = 0; p < L * L; p++) z[ch * L * L + p] = cv.x[ch * L * L + p] * meta.latent_std[ch] + meta.latent_mean[ch];
+    const r = await NN.dec.run({ z: new ort.Tensor('float32', z, [1, 4, L, L]) });
+    const im = r.img.data;
+    const S = L * 8;
+    const rgba = new Uint8ClampedArray(S * S * 4);
+    for (let p = 0; p < S * S; p++) {
+      rgba[p * 4] = im[p] * 255 + 0.5;
+      rgba[p * 4 + 1] = im[S * S + p] * 255 + 0.5;
+      rgba[p * 4 + 2] = im[2 * S * S + p] * 255 + 0.5;
+      rgba[p * 4 + 3] = 255;
+    }
+    out.push(rgba);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return out;
+}
+function nnSteps() {
+  return (CONFIG.speeds[$('speed').value] || CONFIG.speeds.fast).nnSteps;
+}
+// subjects and their windows: one subject fills a small canvas; several (or a video) get a big white canvas to move around on
+function nnPlan(prompt, seed, forceBig) {
+  const parsed = nnParse(prompt, seed);
+  const Lm = NN.Lm;
+  const groups = parsed.groups.map(gp => ({ word: gp.word, items: [], count: gp.count, ids: gp.ids }));
+  const big = forceBig || $('canvasSel').value === 'big' || groups.length > 1 || groups.some(gp => (gp.count || Math.round(val('copies'))) > 1);
+  const L = big ? Lm * 2 : Lm;
+  const R = L * 8;
+  const inst = planRegions(groups, seed, R);
+  inst.forEach((I, k) => {
+    const gp = groups.find(x => x.word === I.word) || groups[0];
+    I.cond = nnCond(gp.ids, seed * 31 + k * 7);
+    I.k = k;
+    if (!big) { I.cx = R / 2; I.cy = R / 2; I.S = R; }
+    I.S = Lm * 8;
+  });
+  // a model that learned mostly from photos grows scenery between the subjects (each patch follows the nearest one); a white-background model leaves white
+  const ws = NN.meta.white_share;
+  const scene = big && ws != null && ws < CONFIG.whiteCutoff;
+  const fill = [];
+  if (scene) for (let y = 0; y + Lm <= L; y += Lm / 2) for (let x = 0; x + Lm <= L; x += Lm / 2) fill.push({ x, y });
+  return { inst, L, R, parsed, fill, scene };
+}
+function nnWins(plan, fr) {
+  const Lm = NN.Lm;
+  const subs = plan.inst.map((I, k) => {
+    const m = fr ? fr[k] : { dx: 0, dy: 0 };
+    return { k: I.k, c: I.cond, x: clampN(Math.round((I.cx + m.dx) / 8 - Lm / 2), 0, plan.L - Lm), y: clampN(Math.round((I.cy + m.dy) / 8 - Lm / 2), 0, plan.L - Lm), wf: 1 };
+  });
+  const fills = (plan.fill || []).map((f, j) => {
+    let best = subs[0], bd = Infinity;
+    for (const sb of subs) { const d = (sb.x - f.x) ** 2 + (sb.y - f.y) ** 2; if (d < bd) { bd = d; best = sb; } }
+    return { k: 1000 + j, c: best.c, x: f.x, y: f.y, wf: CONFIG.sceneWeight, fill: true };
+  });
+  return subs.concat(fills);
+}
+function nnSummary(plan, seed, n) {
+  const counts = {};
+  for (const I of plan.inst) counts[I.word] = (counts[I.word] || 0) + 1;
+  return Object.entries(counts).map(([w, c]) => (c > 1 ? c + ' ' : '') + w).join(' + ') + ' · seed ' + seed + (plan.parsed.mapped.length ? ' · matched ' + plan.parsed.mapped.join(', ') : '') + ' · ' + (NN.ep === 'webgpu' ? 'WebGPU' : 'CPU');
+}
+async function nnRunImage() {
+  if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
+  const seed = +$('seed').value || 1;
+  const n = +$('batch').value;
+  const steps = nnSteps();
+  const t0 = performance.now();
+  $('barfill').style.width = '0%';
+  const plans = [];
+  const cvs = [];
+  for (let b = 0; b < n; b++) {
+    const p = nnPlan($('prompt').value, seed + b, false);
+    plans.push(p);
+    cvs.push(nnCanvas(p.L, nnWins(p), seed + b, 0, p.scene));
+  }
+  $('status').textContent = 'growing ' + n + ' picture' + (n === 1 ? '' : 's') + ' from static …';
+  const done = await nnSample(cvs, steps, (i, N, t) => {
+    nnPreview(cvs[0], octx);
+    $('barfill').style.width = (i / N * 100) + '%';
+    $('status').textContent = 'LEM 2.0 model · step ' + i + '/' + N + ' · noise ' + t.toFixed(2) + ' · ' + nnSummary(plans[0], seed, n);
+  });
+  if (!done) { $('status').textContent = 'stopped'; return; }
+  $('status').textContent = 'decoding …';
+  const imgs = await nnDecode(cvs);
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  const box = $('strip');
+  box.innerHTML = '';
+  const thumbs = imgs.map((rgba, b) => { const c = rgbaCanvas(rgba, cvs[b].L * 8); if (n > 1) box.appendChild(c); return c; });
+  const pickOne = b => {
+    [...box.children].forEach((c, i) => c.classList.toggle('on', i === b));
+    $('seed').value = seed + b;
+    showRaw(thumbs[b], seed + b);
+    $('status').textContent = 'LEM 2.0 model · ' + (n > 1 ? n + ' pictures in ' + secs + 's · showing ' + (b + 1) + '/' + n : 'done in ' + secs + 's') + ' · ' + nnSummary(plans[b], seed + b, n);
+  };
+  thumbs.forEach((c, b) => c.addEventListener('click', () => pickOne(b)));
+  pickOne(0);
+  for (let b = n - 1; b >= 0; b--) pushHistory(thumbs[b], seed + b);
+}
+async function nnRunVideo() {
+  stopPlayback();
+  if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
+  const seed = +$('seed').value || 1;
+  const F = Math.round(val('frames'));
+  const loop = $('loop').checked;
+  const steps = nnSteps();
+  const plan = nnPlan($('prompt').value, seed, true);
+  const motion = makeMotion(plan.inst, plan.R, seed, F, loop);
+  const t0 = performance.now();
+  videoFrames = [];
+  videoRaw = [];
+  lastRaw = null;
+  $('strip').innerHTML = '';
+  const raw = [];
+  const G = CONFIG.videoBatch;
+  for (let f0 = 0; f0 < F; f0 += G) {
+    const cvs = [];
+    for (let f = f0; f < Math.min(F, f0 + G); f++) cvs.push(nnCanvas(plan.L, nnWins(plan, motion[f].per), seed, motion[f].theta, plan.scene));
+    const done = await nnSample(cvs, steps, (i, N) => {
+      nnPreview(cvs[0], octx);
+      $('barfill').style.width = ((f0 + cvs.length * i / N) / F * 100) + '%';
+      const left = f0 ? Math.round((performance.now() - t0) / f0 * (F - f0) / 1000) : 0;
+      $('status').textContent = 'growing frames ' + (f0 + 1) + '–' + (f0 + cvs.length) + ' of ' + F + ' · step ' + i + '/' + N + (left ? ' · about ' + left + 's left' : '');
+    });
+    if (!done) { $('status').textContent = 'stopped'; return; }
+    const imgs = await nnDecode(cvs);
+    for (const im of imgs) raw.push(im);
+    putRGBA(imgs[imgs.length - 1], plan.R);
+  }
+  $('status').textContent = 'smoothing frames …';
+  await new Promise(r => setTimeout(r, 0));
+  const sm = smoothFrames(raw, motion.map(m => ({ per: m.per.map(p => ({ dx: p.dx, dy: p.dy, z: 1 })) })), plan.inst, plan.R, val('fsmooth'), loop);
+  videoRaw = sm.map(a => rgbaCanvas(a, plan.R));
+  videoFrames = videoRaw.map((c, i) => gradeCanvas(c, 1000 + i));
+  startPlayback();
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  $('status').textContent = 'LEM 2.0 model · video done in ' + secs + 's (' + (secs / F).toFixed(2) + 's a frame) · ' + F + ' frames at ' + val('fps') + ' fps · ' + nnSummary(plan, seed, 1);
+}
+
+// IMAGES ----
+let running = false;
+let stopFlag = false;
+const history = [];
+function summary(plan, seed) {
+  const names = plan.inst.map(I => I.word);
+  const counts = {};
+  for (const n of names) counts[n] = (counts[n] || 0) + 1;
+  const what = Object.entries(counts).map(([n, c]) => (c > 1 ? c + ' ' : '') + n).join(' + ');
+  const pics = plan.inst.reduce((a, I) => a + I.picks.length, 0);
+  return what + ' · from ' + pics + ' picture' + (pics === 1 ? '' : 's') + ' · seed ' + seed + (plan.parsed.unknown.length ? ' · ignored: ' + plan.parsed.unknown.join(', ') : '') + (plan.parsed.mapped.length ? ' · matched ' + plan.parsed.mapped.join(', ') : '');
+}
+function nothingMessage(R) {
+  const p = parseSubjects($('prompt').value);
+  showStatic(R, !lib.length ? 'the library is empty, so all I can make is static. Link a repo or drop pictures below.' : 'I have no pictures named "' + p.unknown.join('", "') + '" yet, so you get static. Add some or rename a tile.');
+}
+async function runImage() {
+  const R = +$('res').value;
+  if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
+  const seed = +$('seed').value || 1;
+  const n = +$('batch').value;
+  $('barfill').style.width = '0%';
+  const t0 = performance.now();
+  const plans = [];
+  for (let b = 0; b < n; b++) {
+    const p = await makePlan($('prompt').value, seed + b, R);
+    if (!p) { nothingMessage(R); return; }
+    plans.push(p);
+  }
+  $('status').textContent = 'starting the background workers …';
+  await pool.init();
+  $('status').textContent = 'growing ' + n + ' picture' + (n === 1 ? '' : 's') + ' from static on ' + Math.min(n, pool.W) + ' core' + (Math.min(n, pool.W) === 1 ? '' : 's') + ' …';
+  const box = $('strip');
+  box.innerHTML = '';
+  const thumbs = plans.map(() => { const c = document.createElement('canvas'); c.width = c.height = R; if (n > 1) box.appendChild(c); return c; });
+  let shown = 0;
+  const results = await Promise.all(plans.map((p, b) => {
+    const job = { R, seed: seed + b, theta: 0, subjects: subjectsFor(p.inst, R), opt: buildOpt(R, seed + b), preview: b === 0, frame: b };
+    return pool.submit(job, p.data, b === 0 ? m => {
+      if (m.rgba) putRGBA(m.rgba, R);
+      $('barfill').style.width = (m.step / m.total * 100) + '%';
+      $('status').textContent = 'LEM 2.0 · step ' + m.step + '/' + m.total + ' · noise ' + m.noise.toFixed(2) + ' · ' + m.label + ' · seed ' + (seed + b);
+    } : null).then(r => {
+      if (r) { putRGBA(r.rgba, R, thumbs[b].getContext('2d')); shown++; }
+      return r;
+    });
+  }));
+  if (stopFlag) { $('status').textContent = 'stopped'; return; }
+  if (results.some(r => !r)) { $('status').textContent = 'a background worker failed (' + (pool.lastError || 'unknown') + '). Try a smaller resolution or fewer pictures at once.'; pool.reset(); return; }
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  const pickOne = b => {
+    [...box.children].forEach((c, i) => c.classList.toggle('on', i === b));
+    $('seed').value = seed + b;
+    showRaw(thumbs[b], seed + b);
+    $('status').textContent = 'LEM 2.0 · ' + (n > 1 ? n + ' pictures in ' : 'done in ') + secs + 's' + (n > 1 ? ' (' + (secs / n).toFixed(2) + 's each) · showing ' + (b + 1) + '/' + n : '') + ' · ' + summary(plans[b], seed + b);
+  };
+  thumbs.forEach((c, b) => c.addEventListener('click', () => pickOne(b)));
+  pickOne(0);
+  for (let b = n - 1; b >= 0; b--) pushHistory(thumbs[b], seed + b);
+}
+function pushHistory(canvas, seed) {
+  history.unshift({ url: canvas.toDataURL('image/png'), canvas, seed });
+  if (history.length > CONFIG.maxHistory) history.pop();
+  const box = $('history');
+  box.innerHTML = '';
+  for (const h of history) {
+    const im = document.createElement('img');
+    im.src = h.url;
+    im.title = 'seed ' + h.seed + ' · click to show again';
+    im.onclick = () => { stopPlayback(); showRaw(h.canvas, h.seed); };
+    box.appendChild(im);
+  }
+}
+
+// VIDEO ----
+// smooth random paths: Catmull-Rom through random knots; a Brownian bridge makes a loop that closes exactly
+function makeKnots(gauss, K, sigma, loop) {
+  const w = [0];
+  for (let k = 1; k <= K; k++) w.push(w[k - 1] + gauss() * sigma);
+  if (!loop) return w;
+  const out = [];
+  for (let k = 0; k < K; k++) out.push(w[k] - (k / K) * w[K]);
+  return out;
+}
+function sampleKnots(kn, u, loop) {
+  const n = kn.length;
+  const i = Math.floor(u);
+  const t = u - i;
+  const at = j => loop ? kn[((j % n) + n) % n] : kn[clampN(j, 0, n - 1)];
+  const p0 = at(i - 1), p1 = at(i), p2 = at(i + 1), p3 = at(i + 2);
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
+// where every subject is in every frame, and how far the starting static has drifted
+function makeMotion(inst, R, seed, F, loop) {
+  const gauss = makeGauss(mulberry32(seed ^ 0x4d4f5449));
+  const st = CONFIG.motionStyles[$('mstyle').value] || CONFIG.motionStyles.mix;
+  const m = val('motion');
+  const K = 4;
+  const camX = makeKnots(gauss, K, m * R * st.pan, loop);
+  const camY = makeKnots(gauss, K, m * R * st.pan * 0.5, loop);
+  const camZ = makeKnots(gauss, K, m * st.zoom * 0.5, loop);
+  const subs = inst.map(() => ({ x: makeKnots(gauss, K, m * R * st.wander, loop), y: makeKnots(gauss, K, m * R * st.wander, loop), z: makeKnots(gauss, K, m * st.zoom * 0.5, loop), ph: gauss() * 3 }));
+  const boil = val('boil');
+  const frames = [];
+  for (let f = 0; f < F; f++) {
+    const u = loop ? f * K / F : f * K / Math.max(1, F - 1);
+    const ph = 2 * Math.PI * f / (loop ? F : Math.max(1, F - 1));
+    const cz = sampleKnots(camZ, u, loop);
+    const per = inst.map((I, k) => {
+      const s = subs[k];
+      const z = clampN(1 + cz + sampleKnots(s.z, u, loop), 0.5, 1.7);
+      const orbit = m * R * st.orbit;
+      const dx = sampleKnots(camX, u, loop) + sampleKnots(s.x, u, loop) + orbit * (Math.cos(ph + s.ph) - Math.cos(s.ph)) + (I.cx - R / 2) * cz;
+      const dy = sampleKnots(camY, u, loop) + sampleKnots(s.y, u, loop) + orbit * (Math.sin(ph + s.ph) - Math.sin(s.ph)) - m * R * st.bounce * Math.abs(Math.sin(ph)) + (I.cy - R / 2) * cz;
+      return { dx, dy, z };
+    });
+    frames.push({ per, theta: boil * 0.8 * (loop ? Math.sin(ph) : f / Math.max(1, F - 1)) });
+  }
+  return frames;
+}
+// blends each frame with its neighbours after carrying them along each subject's motion, which calms the boil
+function smoothFrames(raw, motion, inst, R, a, loop) {
+  if (a <= 0 || raw.length < 3) return raw;
+  const F = raw.length;
+  const out = [];
+  const owner = (fr, x, y) => {
+    let b = 0, bd = Infinity;
+    for (let k = 0; k < inst.length; k++) {
+      const I = inst[k], p = fr.per[k];
+      const dx = (x - I.cx - p.dx) / (I.S * p.z), dy = (y - I.cy - p.dy) / (I.S * p.z);
+      const d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; b = k; }
+    }
+    return b;
+  };
+  const w = a * 0.6;
+  for (let f = 0; f < F; f++) {
+    const cur = raw[f];
+    const nb = [f - 1, f + 1].map(g => loop ? (g + F) % F : clampN(g, 0, F - 1)).filter(g => g !== f);
+    if (!nb.length) { out.push(cur); continue; }
+    const res = new Uint8ClampedArray(cur.length);
+    const fr = motion[f];
+    for (let y = 0; y < R; y++) {
+      for (let x = 0; x < R; x++) {
+        const k = owner(fr, x, y);
+        const I = inst[k], p = fr.per[k];
+        const o = (y * R + x) * 4;
+        let r = 0, g2 = 0, b2 = 0;
+        for (const g of nb) {
+          const q = motion[g].per[k];
+          const sx = clampN(I.cx + q.dx + (x - I.cx - p.dx) * q.z / p.z, 0, R - 1);
+          const sy = clampN(I.cy + q.dy + (y - I.cy - p.dy) * q.z / p.z, 0, R - 1);
+          const x0 = Math.floor(sx), y0 = Math.floor(sy);
+          const x1 = Math.min(R - 1, x0 + 1), y1 = Math.min(R - 1, y0 + 1);
+          const fx = sx - x0, fy = sy - y0;
+          const src = raw[g];
+          const i00 = (y0 * R + x0) * 4, i10 = (y0 * R + x1) * 4, i01 = (y1 * R + x0) * 4, i11 = (y1 * R + x1) * 4;
+          const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+          r += w00 * src[i00] + w10 * src[i10] + w01 * src[i01] + w11 * src[i11];
+          g2 += w00 * src[i00 + 1] + w10 * src[i10 + 1] + w01 * src[i01 + 1] + w11 * src[i11 + 1];
+          b2 += w00 * src[i00 + 2] + w10 * src[i10 + 2] + w01 * src[i01 + 2] + w11 * src[i11 + 2];
+        }
+        const kk = w / nb.length;
+        res[o] = (1 - w) * cur[o] + kk * r;
+        res[o + 1] = (1 - w) * cur[o + 1] + kk * g2;
+        res[o + 2] = (1 - w) * cur[o + 2] + kk * b2;
+        res[o + 3] = 255;
+      }
+    }
+    out.push(res);
+  }
+  return out;
+}
+async function runVideo() {
+  stopPlayback();
+  const R = +$('res').value;
+  if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
+  const seed = +$('seed').value || 1;
+  $('barfill').style.width = '0%';
+  const plan = await makePlan($('prompt').value, seed, R);
+  if (!plan) { nothingMessage(R); return; }
+  const F = Math.round(val('frames'));
+  const loop = $('loop').checked;
+  const motion = makeMotion(plan.inst, R, seed, F, loop);
+  const opt = buildOpt(R, seed);
+  $('status').textContent = 'starting the background workers …';
+  await pool.init();
+  const t0 = performance.now();
+  videoFrames = [];
+  videoRaw = [];
+  lastRaw = null;
+  $('strip').innerHTML = '';
+  let done = 0;
+  $('status').textContent = 'growing ' + F + ' frames from static on ' + Math.min(F, pool.W) + ' core' + (pool.W === 1 ? '' : 's') + ' …';
+  const raw = await Promise.all(motion.map((fr, f) => {
+    const job = { R, seed, theta: fr.theta, subjects: subjectsFor(plan.inst, R, fr.per), opt, preview: false, frame: f, video: true };
+    return pool.submit(job, plan.data, null).then(r => {
+      if (!r) return null;
+      done++;
+      putRGBA(r.rgba, R);
+      $('barfill').style.width = (done / F * 100) + '%';
+      const left = Math.round((performance.now() - t0) / done * (F - done) / 1000);
+      $('status').textContent = 'frame ' + done + '/' + F + ' grown · about ' + left + 's left';
+      return new Uint8ClampedArray(r.rgba.buffer);
+    });
+  }));
+  if (stopFlag) { $('status').textContent = 'stopped'; return; }
+  if (raw.some(r => !r)) { $('status').textContent = 'a background worker failed (' + (pool.lastError || 'unknown') + '). Try fewer frames or a smaller resolution.'; pool.reset(); return; }
+  $('status').textContent = 'smoothing frames …';
+  await new Promise(r => setTimeout(r, 0));
+  const sm = smoothFrames(raw, motion, plan.inst, R, val('fsmooth'), loop);
+  videoRaw = sm.map(a => rgbaCanvas(a, R));
+  videoFrames = videoRaw.map((c, i) => gradeCanvas(c, 1000 + i));
+  startPlayback();
+  const secs = ((performance.now() - t0) / 1000).toFixed(1);
+  $('status').textContent = 'LEM 2.0 · video done in ' + secs + 's (' + (secs / F).toFixed(2) + 's a frame) · ' + F + ' frames at ' + val('fps') + ' fps (' + (F / val('fps')).toFixed(1) + 's) · ' + summary(plan, seed);
+}
+
+// GENERATE ----
+// a web lock stops the browser from freezing this tab while it works in the background
+let lockRelease = null;
+function holdLock() {
+  if (!navigator.locks || lockRelease) return;
+  navigator.locks.request('lem-2-running', () => new Promise(res => { lockRelease = res; })).catch(() => { });
+}
+function dropLock() {
+  if (lockRelease) { lockRelease(); lockRelease = null; }
+}
+const baseTitle = document.title;
+async function generate() {
+  if (running) return;
+  running = true;
+  stopFlag = false;
+  $('go').disabled = true;
+  $('stop').disabled = false;
+  holdLock();
+  document.title = '⏳ ' + baseTitle;
+  try {
+    const vid = $('kind').value === 'video';
+    if (useModel()) { if (vid) await nnRunVideo(); else { stopPlayback(); await nnRunImage(); } }
+    else {
+      await fetchRemoteFor($('prompt').value);
+      if (vid) await runVideo();
+      else { stopPlayback(); await runImage(); }
+    }
+  } catch (e) {
+    $('status').textContent = 'something went wrong: ' + e.message;
+  } finally {
+    running = false;
+    $('go').disabled = false;
+    $('stop').disabled = true;
+    dropLock();
+    document.title = document.hidden ? '✅ Done · ' + baseTitle : baseTitle;
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !running) document.title = baseTitle; });
+$('go').addEventListener('click', generate);
+$('stop').addEventListener('click', () => { stopFlag = true; pool.reset(); });
+$('prompt').addEventListener('keydown', e => { if (e.key === 'Enter') generate(); });
+function fileBase() {
+  return 'lem2-' + (cleanLabel($('prompt').value || 'mix').replace(/[^a-z0-9]+/g, '-')) + '-' + $('seed').value;
+}
+$('save').addEventListener('click', () => {
+  const scale = Math.max(1, Math.floor(1024 / outCanvas.width));
+  const c = document.createElement('canvas');
+  c.width = c.height = outCanvas.width * scale;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = $('smooth').checked;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(outCanvas, 0, 0, c.width, c.height);
+  c.toBlob(b => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = fileBase() + '.png';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  });
+});
+const tickChan = new MessageChannel();
+let tickWaiting = null;
+tickChan.port1.onmessage = () => { const r = tickWaiting; tickWaiting = null; if (r) r(); };
+const tick = () => new Promise(r => { tickWaiting = r; tickChan.port2.postMessage(0); });
+async function sleepFast(ms) {
+  const end = performance.now() + ms;
+  while (performance.now() < end) await tick();
+}
+// plays the finished frames into a recorder and hands back the .webm
+async function recordVideo() {
+  if (!videoFrames.length) return null;
+  if (!window.MediaRecorder) { log('this browser cannot record video, try Chrome, Edge or Firefox', 'bad'); return null; }
+  stopPlayback();
+  $('status').textContent = 'recording the video …';
+  const W = videoFrames[0].width;
+  const scale = Math.max(1, Math.floor(512 / W));
+  const c = document.createElement('canvas');
+  c.width = c.height = W * scale;
+  const g = c.getContext('2d');
+  g.imageSmoothingEnabled = $('smooth').checked;
+  g.drawImage(videoFrames[0], 0, 0, c.width, c.height);
+  const stream = c.captureStream(0);
+  const track = stream.getVideoTracks()[0];
+  const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 6000000 } : {});
+  const chunks = [];
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  const stopped = new Promise(r => { rec.onstop = r; });
+  rec.start();
+  const loops = $('loop').checked ? 2 : 1;
+  for (let k = 0; k < loops; k++) {
+    for (const f of videoFrames) {
+      g.drawImage(f, 0, 0, c.width, c.height);
+      if (track.requestFrame) track.requestFrame();
+      await sleepFast(1000 / val('fps'));
+    }
+  }
+  rec.stop();
+  await stopped;
+  startPlayback();
+  return new Blob(chunks, { type: 'video/webm' });
+}
+$('saveVideo').addEventListener('click', async () => {
+  const blob = await recordVideo();
+  if (!blob) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = fileBase() + '.webm';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  log('saved video (' + Math.round(blob.size / 1024) + ' KB)', 'ok');
+  readyStatus();
+});
+
+// STARTUP ----
+(async function init() {
+  showStatic(256, 'loading your pictures…');
+  let storageOk = true;
+  try { localStorage.setItem('lem2_probe', '1'); } catch (e) { storageOk = false; }
+  const dbOk = !!(await openDb().catch(() => null));
+  log('LEM 2.0 · ' + (navigator.hardwareConcurrency || '?') + ' cores · ' + (dbOk ? 'pictures are saved in this browser' : 'this browser will not save pictures here, so they download every time') + (inFrame ? ' · running inside a frame/preview' : '') + (storageOk ? '' : ' · storage blocked'), dbOk ? 'ok' : 'bad');
+  if (inFrame) log('this page is inside a preview frame. Previews often block GitHub and background workers. If nothing loads, download the file and open it in Chrome or Edge.', 'bad');
+  try { $('links').value = localStorage.getItem('lem2_links') || ''; } catch (e) { }
+  $('links').addEventListener('input', () => { try { localStorage.setItem('lem2_links', $('links').value); } catch (e) { } });
+  let saved = '';
+  try { saved = localStorage.getItem('lem2_repo') || ''; } catch (e) { }
+  $('repoUrl').value = saved || CONFIG.repoUrl;
+  try {
+    $('ghToken').value = localStorage.getItem('lem2_token') || '';
+    $('autoUpload').checked = !!localStorage.getItem('lem2_autoUpload');
+  } catch (e) { }
+  const recs = (await dbAll()) || [];
+  recs.sort((a, b) => a.id - b.id);
+  for (const r of recs) {
+    try { await addBlob(r.blob, r.name, r.src, r.id); nextId = Math.max(nextId, r.id + 1); } catch (e) { }
+  }
+  renderLibrary();
+  readyStatus();
+  let msrc = '', murl = '', eng = '';
+  try { msrc = localStorage.getItem('lem2_model_src') || ''; murl = localStorage.getItem('lem2_model_url') || ''; eng = localStorage.getItem('lem2_engine') || ''; } catch (e) { }
+  $('modelUrl').value = murl || CONFIG.modelUrl;
+  $('engineSel').value = eng || CONFIG.defaultEngine;
+  showKind();
+  // the model loads while the repo is read, and an offline copy kept in this browser is used if the link cannot be reached
+  const modelLoad = (async () => {
+    try {
+      if (msrc === 'files') {
+        const f = ((await modelsAll()) || []).filter(m => m.base === 'files').sort((a, b) => b.t - a.t)[0];
+        if (f) { await nnLoad(f.meta, await f.unet.arrayBuffer(), await f.dec.arrayBuffer(), 'your files (kept in this browser)'); return; }
+      }
+      modelStatus('looking for a trained model …');
+      await nnFromUrl($('modelUrl').value);
+    } catch (e) {
+      modelStatus(e.message + (e.message.includes('no trained model') ? '' : ''), 'bad');
+      if ($('engineSel').value === 'model') log('no trained model loaded yet, so the Library engine is used for now', 'bad');
+      showKind();
+      renderTip();
+    }
+  })();
+  if (CONFIG.autoLoad && $('repoUrl').value.trim()) await loadRepo();
+  await modelLoad;
+  if (!$('prompt').value) {
+    const names = useModel() ? NN.meta.labels : [...new Set(lib.map(it => it.name)), ...(remote ? remote.labels.keys() : [])];
+    if (names.length) $('prompt').value = names.includes('lemon') ? 'lemon' : names[0];
+  }
+  readyStatus();
+})();
+</script>
+</body>
+</html>
