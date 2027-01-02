@@ -4,8 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LEM 2.0 Video/Image Generator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{--gold:#ffd166;--pink:#ff5e8a;--cyan:#5ee8ff;--bg:#0a0a14;--panel:#141425;--line:#2a2a45;--text:#e9e9f5;--dim:#8d8daf}
 *{box-sizing:border-box}
@@ -207,14 +205,16 @@ body.dragging #drop{border-color:var(--gold);color:var(--gold)}
 </main>
 
 <script>
+// the LEM chat page loads this file in a hidden frame named lem-draw and asks it for pictures
+const EMBED = window.name === 'lem-draw';
 // CONFIG ----
 const CONFIG = {
   repoUrl: 'https://github.com/fruits-360/fruits-360-100x100/tree/main/Training', // <-- change me! GitHub repo or folder for the Library engine (fruits-360: 150,000 pictures, 279 names)
   modelUrl: 'https://raw.githubusercontent.com/BraxtonDev/ImageData2/main/model/', // <-- change me! where the trained model lives (the Colab notebook pushes it here)
   modelFolder: 'model', // <-- change me! repo folder that holds the model files (never used as training pictures)
   defaultEngine: 'model', // <-- change me! 'model' (trained in Colab) or 'library' (no training, learns from the pictures right here)
-  ortBase: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/', // <-- change me! ONNX Runtime Web, which runs the trained model
-  useWebGPU: true, // <-- change me! run the model on the graphics card when the browser allows it
+  ortBase: 'https://raw.githubusercontent.com/BraxtonDev/PUBLIC-CHATBOT-LEM/main/ort/', // <-- change me! ONNX Runtime Web files (loaded from raw.githubusercontent.com so school networks allow it)
+  useWebGPU: false, // <-- change me! run the model on the graphics card when the browser allows it
   timeShift: 1.0, // <-- change me! above 1 spends more steps while the static is loud (bolder shapes)
   bgWeight: 0.05, // <-- change me! how strongly empty parts of a big canvas are pulled toward plain white (models trained mostly on white-background pictures)
   sceneWeight: 0.4, // <-- change me! how strongly the scenery between subjects follows the nearest subject (models trained mostly on photos)
@@ -241,15 +241,15 @@ const CONFIG = {
   stopWords: ['a', 'an', 'the', 'of', 'and', 'with', 'on', 'in', 'some', 'photo', 'picture', 'image', 'video', 'me'], // <-- change me!
   defaultSpeed: 'fast', // <-- change me!
   defaultMode: 'balanced', // <-- change me!
-  speeds: { // <-- change me! steps and search effort per speed (nnHeun: the trained model checks each step twice, which follows the path back from static more exactly)
-    turbo: { label: 'Turbo', steps: 14, iters: 1, M: 4, rand: 1, denseLast: 0, polish: 0, dots: 5, nnSteps: 12, nnHeun: false },
-    fast: { label: 'Fast', steps: 20, iters: 1, M: 6, rand: 2, denseLast: 0, polish: 0, dots: 4, nnSteps: 12, nnHeun: true },
-    quality: { label: 'Quality', steps: 30, iters: 2, M: 8, rand: 3, denseLast: 2, polish: 1, dots: 2, nnSteps: 24, nnHeun: true }
+  speeds: { // <-- change me! steps and search effort per speed
+    turbo: { label: 'Turbo', steps: 14, iters: 1, M: 4, rand: 1, denseLast: 0, polish: 0, dots: 5, nnSteps: 12 },
+    fast: { label: 'Fast', steps: 20, iters: 1, M: 6, rand: 2, denseLast: 0, polish: 0, dots: 4, nnSteps: 20 },
+    quality: { label: 'Quality', steps: 30, iters: 2, M: 8, rand: 3, denseLast: 2, polish: 1, dots: 2, nnSteps: 36 }
   },
-  modes: { // <-- change me! each mode is just a set of slider positions ('model' ones are used with the trained model)
-    balanced: { label: 'Balanced', values: { creativity: 0.2, chaos: 0.3, structure: 0.5, originality: 0.2, layout: 0.15, detail: 2, startNoise: 5, crisp: 0.5 }, model: { creativity: 0, chaos: 0, guidance: 4.5 } },
-    abstract: { label: 'Abstract', values: { creativity: 0.6, chaos: 0.6, structure: 0.15, originality: 0.6, layout: 0.05, detail: 1, startNoise: 6, crisp: 0.3 }, model: { creativity: 0.5, chaos: 0.4, guidance: 2.5 } },
-    original: { label: 'Original', values: { creativity: 0.05, chaos: 0.15, structure: 0.75, originality: 0.05, layout: 0.4, detail: 2, startNoise: 5, crisp: 0.8 }, model: { creativity: 0, chaos: 0, guidance: 6 } }
+  modes: { // <-- change me! each mode is just a set of slider positions
+    balanced: { label: 'Balanced', values: { creativity: 0.2, chaos: 0.3, structure: 0.5, originality: 0.2, layout: 0.15, detail: 2, startNoise: 5, crisp: 0.5 } },
+    abstract: { label: 'Abstract', values: { creativity: 0.6, chaos: 0.6, structure: 0.15, originality: 0.6, layout: 0.05, detail: 1, startNoise: 6, crisp: 0.3 } },
+    original: { label: 'Original', values: { creativity: 0.05, chaos: 0.15, structure: 0.75, originality: 0.05, layout: 0.4, detail: 2, startNoise: 5, crisp: 0.8 } }
   },
   motionStyles: { // <-- change me! how much of each kind of movement a style uses
     mix: { label: 'Mix', pan: 0.05, wander: 0.05, zoom: 0.08, orbit: 0, bounce: 0 },
@@ -263,7 +263,6 @@ const CONFIG = {
   tips: [ // <-- change me! the tips card under the picture
     "Trained model: on a computer with WebGPU (Chrome or Edge on most laptops), a picture takes about a second. Without WebGPU it runs on the CPU and takes a few minutes per picture, so use Turbo there.",
     "Prompt strength 3 to 5 gives clean, recognisable results. Lower is looser and more varied; above 6 colours get loud.",
-    "Trained model: mix words into one subject (\"blue lemon\", \"dog running on the beach\"); use numbers or \"and\" for separate subjects (\"2 dogs and 1 cat\"). In a video, \"lemon then orange then strawberry\" turns one into the next.",
     "One subject fills a 256 canvas (shown at 512). Two or more, or any video, get a 512 canvas with each subject in its own window and scenery grown in between.",
     "The model only knows the names it was trained on (the status line lists how many). Any other word goes to the closest name it knows.",
     "512 x 512 on Fast takes about a second per picture on a recent laptop. Turbo is about a third quicker, Quality about twice as slow.",
@@ -275,7 +274,7 @@ const CONFIG = {
     "Video: 24 frames at 12 fps is 2 seconds. Every frame is grown from static like LEM-I-1.3. Frame smoothing calms the boil."
   ],
   sliders: [ // <-- change me!
-    { id: 'guidance', engine: 'model', group: 'main', label: 'Prompt strength', min: 1, max: 8, step: 0.1, val: 4.5, tip: 'how hard the model sticks to the name: low = looser and more varied, high = a clear, textbook version' },
+    { id: 'guidance', engine: 'model', group: 'main', label: 'Prompt strength', min: 1, max: 8, step: 0.1, val: 3.5, noMode: true, tip: 'how hard the model sticks to the name: low = looser and more varied, high = a clear, textbook version' },
     { id: 'creativity', group: 'main', label: 'Creativity', min: 0, max: 1, step: 0.01, val: 0.2, tip: 'Library: low = sticks to real patches, high = blends and mutates them · Model: mixes in a bit of a random other name (hybrids)' },
     { id: 'chaos', group: 'main', label: 'Brownian chaos', min: 0, max: 1, step: 0.01, val: 0.3, tip: 'fresh random jiggle injected between steps (Brownian motion on top of the walk back from static)' },
     { id: 'structure', engine: 'library', group: 'main', label: 'Global structure', min: 0.05, max: 1, step: 0.01, val: 0.5, tip: 'high = whole pictures shape the layout for longer · low = patches take over sooner (more abstract)' },
@@ -296,7 +295,6 @@ const CONFIG = {
     { id: 'fps', group: 'video', kind: 'video', label: 'Frames per second', min: 4, max: 24, step: 1, val: 12, noMode: true, tip: '24 frames at 12 per second is 2 seconds' },
     { id: 'motion', group: 'video', kind: 'video', label: 'Motion', min: 0, max: 1, step: 0.01, val: 0.5, noMode: true, tip: 'how far things move over the video' },
     { id: 'boil', group: 'video', kind: 'video', label: 'Static drift', min: 0, max: 1, step: 0.01, val: 0.12, noMode: true, tip: 'how much the starting static itself changes from frame to frame (more = things morph)' },
-    { id: 'regrow', group: 'video', kind: 'video', engine: 'model', label: 'Regrow each frame', min: 0.2, max: 1, step: 0.01, val: 0.55, noMode: true, tip: 'trained model: each frame grows out of the last one, carried along the motion and partly turned back into static. Low = smooth and steady, high = lively, 1 = every frame from pure static' },
     { id: 'fsmooth', group: 'video', kind: 'video', label: 'Frame smoothing', min: 0, max: 1, step: 0.01, val: 0.4, noMode: true, tip: 'blends each frame with its neighbours along the motion (calms flicker)' },
     { id: 'bright', group: 'look', label: 'Brightness', min: 0.5, max: 1.5, step: 0.01, val: 1, live: true, noMode: true, tip: 'applies to the finished picture right away' },
     { id: 'contrast', group: 'look', label: 'Contrast', min: 0.5, max: 1.6, step: 0.01, val: 1, live: true, noMode: true, tip: 'flat to punchy' },
@@ -1751,9 +1749,8 @@ function readyStatus() {
   if (running) return;
   if (typeof useModel === 'function' && useModel()) {
     const L = NN.meta.labels;
-    const sug = ['dog', 'horse', 'beach', 'sunset', 'school bus', 'lemon', 'sunflower', 'mango', 'strawberry'].filter(w => L.includes(w));
-    const mix = ['dog', 'running', 'beach'].filter(w => L.includes(w));
-    $('status').textContent = 'trained model ready · ' + L.length + ' names · try "' + (sug.length ? sug : L).slice(0, 3).join('", "') + '"' + (mix.length >= 2 ? ', mixes like "' + mix.join(' ') + '"' : '') + ' or "2 ' + (sug[0] || L[0]) + ' and 1 ' + (sug[1] || L[1] || L[0]) + '" and hit Generate';
+    const sug = ['dog', 'horse', 'school bus', 'lemon', 'sunflower', 'mango', 'strawberry'].filter(w => L.includes(w));
+    $('status').textContent = 'trained model ready · ' + L.length + ' names · try "' + (sug.length ? sug : L).slice(0, 3).join('", "') + '" or "2 ' + (sug[0] || L[0]) + ' 1 ' + (sug[1] || L[1] || L[0]) + '" and hit Generate';
     return;
   }
   if (remote && !lib.some(it => remote.labels.has(it.name))) {
@@ -1955,9 +1952,7 @@ function applyMode(key) {
   const m = CONFIG.modes[key];
   if (!m) return;
   applyingMode = true;
-  // the trained model gets its own positions: no mixing of names and no extra jiggle, so it draws what was asked
-  const vals = Object.assign({}, m.values, typeof useModel === 'function' && useModel() ? m.model || {} : {});
-  for (const [id, v] of Object.entries(vals)) {
+  for (const [id, v] of Object.entries(m.values)) {
     if (!sliderEls[id]) continue;
     sliderEls[id].value = v;
     sliderEls[id].dispatchEvent(new Event('input'));
@@ -1976,7 +1971,7 @@ function renderTip() {
   const h = document.createElement('div');
   h.className = 'tip-h';
   if (typeof useModel === 'function' && useModel()) {
-    h.textContent = 'LEM 2.0 trained model · ' + sp.label + ' · ' + sp.nnSteps + ' Brownian steps' + (sp.nnHeun ? ' (checked twice each)' : '');
+    h.textContent = 'LEM 2.0 trained model · ' + sp.label + ' · ' + sp.nnSteps + ' Brownian steps';
     const m = document.createElement('div');
     m.className = 'tip-m';
     m.textContent = NN.meta.labels.length + ' names · ' + (NN.ep === 'webgpu' ? 'graphics card' : 'CPU');
@@ -2490,18 +2485,30 @@ function ortBase() {
 function loadOrt() {
   if (window.ort) return Promise.resolve();
   if (ortLoading) return ortLoading;
-  ortLoading = new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = ortBase() + 'ort.min.js';
-    s.onload = () => {
-      ort.env.wasm.wasmPaths = ortBase();
-      ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
-      ort.env.logLevel = 'error';
-      res();
+  ortLoading = (async () => {
+    const base = ortBase();
+    // every file is downloaded and handed over as a blob, so it works even when the host sends the wrong file type
+    const get = async (name, type) => {
+      const r = await fetch(base + name);
+      if (!r.ok) throw new Error('could not download ' + name + ' from ' + base + ' (HTTP ' + r.status + ')');
+      return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type }));
     };
-    s.onerror = () => { ortLoading = null; rej(new Error('could not load ONNX Runtime from ' + ortBase())); };
-    document.head.appendChild(s);
-  });
+    const [js, mjs, wasm] = await Promise.all([
+      get('ort.wasm.min.js', 'text/javascript'),
+      get('ort-wasm-simd-threaded.mjs', 'text/javascript'),
+      get('ort-wasm-simd-threaded.wasm', 'application/wasm')
+    ]);
+    await new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = js;
+      sc.onload = res;
+      sc.onerror = () => rej(new Error('could not start ONNX Runtime'));
+      document.head.appendChild(sc);
+    });
+    ort.env.wasm.wasmPaths = { mjs, wasm };
+    ort.env.wasm.numThreads = 1;
+    ort.env.logLevel = 'error';
+  })().catch(e => { ortLoading = null; throw e; });
   return ortLoading;
 }
 async function makeSession(bytes) {
@@ -2517,22 +2524,11 @@ async function makeSession(bytes) {
   }
   throw last || new Error('no way to run the model here');
 }
-// the name table: plain floats, or half-size floats (f16) for big name lists
-function b64floats(s, fmt) {
+function b64floats(s) {
   const bin = atob(s);
   const u8 = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-  if (fmt !== 'f16') return new Float32Array(u8.buffer);
-  const h = new Uint16Array(u8.buffer);
-  const out = new Float32Array(h.length);
-  for (let i = 0; i < h.length; i++) {
-    const v = h[i];
-    const sg = v & 0x8000 ? -1 : 1;
-    const e = (v >> 10) & 31;
-    const f = v & 1023;
-    out[i] = e === 0 ? sg * f * 5.960464477539063e-8 : e === 31 ? (f ? NaN : sg * Infinity) : sg * Math.pow(2, e - 15) * (1 + f / 1024);
-  }
-  return out;
+  return new Float32Array(u8.buffer);
 }
 function modelStatus(msg, cls) {
   const el = $('modelStatus');
@@ -2550,8 +2546,7 @@ async function nnLoad(metaText, unetBytes, decBytes, from) {
   NN.unet = u.s;
   NN.dec = d.s;
   NN.ep = u.ep;
-  NN.emb = b64floats(meta.embeddings, meta.embeddings_format);
-  NN.idx = null;
+  NN.emb = b64floats(meta.embeddings);
   NN.D = meta.cond_dim;
   NN.Lm = meta.latent_size;
   NN.from = from;
@@ -2562,7 +2557,6 @@ async function nnLoad(metaText, unetBytes, decBytes, from) {
   modelStatus('model ready · ' + meta.labels.length + ' names · ' + (meta.weights / 1e6).toFixed(0) + 'M weights · ' + (meta.steps || 0) + ' training steps · runs on ' + (NN.ep === 'webgpu' ? 'the graphics card (WebGPU)' : 'the CPU (slower: this browser has no WebGPU)') + ' · from ' + from, 'ok');
   log('trained model loaded (' + meta.labels.length + ' names: ' + meta.labels.slice(0, 12).join(', ') + (meta.labels.length > 12 ? ' …' : '') + ')', 'ok');
   if (!localStorage.getItem('lem2_engine')) $('engineSel').value = 'model';
-  if ($('mode').value !== 'custom') applyMode($('mode').value);
   showKind();
   renderTip();
   readyStatus();
@@ -2640,7 +2634,6 @@ $('modelFiles').addEventListener('change', async e => {
 });
 $('engineSel').addEventListener('change', () => {
   try { localStorage.setItem('lem2_engine', $('engineSel').value); } catch (e) { }
-  if ($('mode').value !== 'custom') applyMode($('mode').value);
   showKind();
   renderTip();
   readyStatus();
@@ -2649,89 +2642,43 @@ function useModel() {
   return !!(NN && NN.unet) && $('engineSel').value === 'model';
 }
 
-// a quick lookup from name to its place in the list (the list can be 10,000+ names)
-function nnIndex() {
-  if (NN.idx && NN.idx.labels === NN.meta.labels) return NN.idx;
-  const m = new Map();
-  NN.meta.labels.forEach((l, i) => { if (!m.has(l)) m.set(l, i); });
-  NN.idx = { labels: NN.meta.labels, m };
-  return NN.idx;
-}
-// a phrase that is a name exactly, or its singular or plural
-function nnExact(phrase) {
-  const m = nnIndex().m;
-  const forms = [phrase];
-  if (phrase.endsWith('ies')) forms.push(phrase.slice(0, -3) + 'y');
-  if (phrase.endsWith('es')) forms.push(phrase.slice(0, -2));
-  if (phrase.endsWith('s')) forms.push(phrase.slice(0, -1));
-  forms.push(phrase + 's', phrase + 'es');
-  for (const f of forms) if (m.has(f)) return m.get(f);
-  return -1;
-}
-// a word that isn't a name: names that start with it, then any name with that word, then the closest by TF-IDF (weak if it's a poor fit)
+// prompt words become model names: exact name, then names that start with it, then any name with that word, then the closest by TF-IDF
 function nnMatch(word, seed) {
   const L = NN.meta.labels;
   const w = cleanLabel(word);
-  const ex = nnExact(w);
-  if (ex >= 0) return { ids: [ex], how: '', strong: true };
   const pick = arr => arr[Math.floor(mulberry32(seed)() * arr.length)];
+  let hit = L.map((l, i) => l === w ? i : -1).filter(i => i >= 0);
+  if (!hit.length && w.endsWith('s')) hit = L.map((l, i) => l === w.slice(0, -1) ? i : -1).filter(i => i >= 0);
+  if (!hit.length) hit = L.map((l, i) => l === w + 's' || l === w + 'es' ? i : -1).filter(i => i >= 0);
+  if (hit.length) return { ids: hit, how: '' };
   const wt = tokens(w);
-  let hit = L.map((l, i) => l.startsWith(w + ' ') ? i : -1).filter(i => i >= 0);
+  hit = L.map((l, i) => l.startsWith(w + ' ') ? i : -1).filter(i => i >= 0);
   if (!hit.length) hit = L.map((l, i) => tokens(l).some(t => wt.includes(t)) ? i : -1).filter(i => i >= 0);
-  if (hit.length) { const i = pick(hit); return { ids: [i], how: word + ' → ' + L[i] + (hit.length > 1 ? ' (one of ' + hit.length + ')' : ''), strong: true }; }
+  if (hit.length) return { ids: [pick(hit)], how: word + ' → ' + L[hit[0]] + (hit.length > 1 ? ' (one of ' + hit.length + ')' : '') };
   const m = bestMatch(w, L);
-  return { ids: [L.indexOf(m.word)], how: word + ' → ' + m.word + ' (closest, ' + m.score.toFixed(2) + ')', strong: m.score >= 0.6 };
+  return { ids: [L.indexOf(m.word)], how: word + ' → ' + m.word + ' (closest, ' + m.score.toFixed(2) + ')' };
 }
-// a number or "and" (or a comma) starts a new subject; the other words of one subject are mixed into it, so "dog running on the beach" is one subject made of dog + running + beach
 function nnParse(prompt, seed) {
-  const raw = String(prompt).toLowerCase().replace(/[,;&+]|->|→|\bthen\b/g, ' and ');
+  const raw = String(prompt).toLowerCase();
   const words = raw.match(/[a-z]+|\d+/g) || [];
-  const L = NN.meta.labels;
+  const plain = words.filter(w => !/^\d+$/.test(w) && !NUMWORDS[w] && !CONFIG.stopWords.includes(w));
   const mapped = [];
-  const isNum = w => /^\d+$/.test(w) || !!NUMWORDS[w];
-  const plain = words.filter(w => !isNum(w) && !CONFIG.stopWords.includes(w));
-  // the whole prompt as one name: exactly, or reordered like "golden apple" for "apple golden"
-  if (plain.length >= 2 && !words.some(isNum) && !words.includes('and')) {
-    const ex = nnExact(plain.join(' '));
-    if (ex >= 0) return { groups: [{ word: L[ex], ids: [ex], count: null }], mapped };
+  const L = NN.meta.labels;
+  // a whole phrase like "golden apple" or "mango red" is one name if it reads like one
+  if (plain.length >= 2 && !/\d/.test(raw) && !words.some(w => NUMWORDS[w])) {
     const m = bestMatch(plain.join(' '), L);
-    if (m.score >= 0.85) return { groups: [{ word: m.word, ids: [L.indexOf(m.word)], count: null }], mapped: [plain.join(' ') + ' → ' + m.word] };
+    if (m.score >= 0.72) return { groups: [{ word: m.word, ids: [L.indexOf(m.word)], count: null }], mapped: m.word === plain.join(' ') ? [] : [plain.join(' ') + ' → ' + m.word] };
   }
-  const segs = [];
-  let cur = { words: [], count: null };
-  const flush = () => { if (cur.words.length) segs.push(cur); cur = { words: [], count: cur.words.length ? null : cur.count }; };
-  for (const w of words) {
-    if (isNum(w)) { flush(); cur.count = /^\d+$/.test(w) ? Math.min(CONFIG.maxSubjects, +w) : NUMWORDS[w]; continue; }
-    if (w === 'and') { flush(); continue; }
-    if (CONFIG.stopWords.includes(w)) continue;
-    cur.words.push(w);
-  }
-  flush();
   const groups = [];
-  for (const sg of segs) {
-    const ids = [];
-    const names = [];
-    const skipped = [];
-    let weak = null;
-    const ws = sg.words;
-    for (let i = 0; i < ws.length;) {
-      // the longest run of words that is a name ("red panda", "hot dog") wins
-      let took = 0;
-      for (let j = Math.min(ws.length, i + 4); j > i + 1; j--) {
-        const ex = nnExact(ws.slice(i, j).join(' '));
-        if (ex >= 0) { ids.push(ex); names.push(L[ex]); took = j - i; break; }
-      }
-      if (!took) {
-        const r = nnMatch(ws[i], seed + groups.length * 101 + i * 13);
-        if (r.strong) { ids.push(r.ids[0]); names.push(L[r.ids[0]]); if (r.how) mapped.push(r.how); }
-        else { skipped.push(ws[i]); if (!weak) weak = r; }
-        took = 1;
-      }
-      i += took;
-    }
-    if (!ids.length && weak) { ids.push(weak.ids[0]); names.push(L[weak.ids[0]]); mapped.push(weak.how); skipped.shift(); }
-    if (skipped.length) mapped.push('not a name I know: ' + skipped.join(', '));
-    if (ids.length) groups.push({ word: [...new Set(names)].join(' + '), ids: [...new Set(ids)], count: sg.count });
+  let pending = null;
+  for (const w of words) {
+    if (/^\d+$/.test(w)) { pending = Math.min(CONFIG.maxSubjects, +w); continue; }
+    if (NUMWORDS[w]) { pending = NUMWORDS[w]; continue; }
+    if (CONFIG.stopWords.includes(w)) continue;
+    const r = nnMatch(w, seed + groups.length * 101);
+    if (r.how) mapped.push(r.how);
+    groups.push({ word: L[r.ids[0]], ids: r.ids, count: pending });
+    pending = null;
   }
   if (!groups.length) groups.push({ word: L[Math.floor(mulberry32(seed)() * L.length)], ids: null, count: null, random: true });
   return { groups, mapped };
@@ -2777,7 +2724,7 @@ function nnCanvas(L, wins, seed, theta, scene) {
   return { L, wins, seed, x, bg: L === Lm || scene ? 0 : CONFIG.bgWeight };
 }
 // the Brownian walk back from static: every step the model says which way the picture lies, for every window, with and without its name
-async function nnSample(canvases, steps, onStep, tStart) {
+async function nnSample(canvases, steps, onStep) {
   const C = 4;
   const Lm = NN.Lm;
   const D = NN.D;
@@ -2786,10 +2733,7 @@ async function nnSample(canvases, steps, onStep, tStart) {
   const eta = val('chaos') * 0.6;
   const shift = CONFIG.timeShift;
   const ts = [];
-  // from pure static (1) or, for a video frame grown out of the last one, from partway (tStart)
-  const t0 = tStart == null ? 1 : tStart;
-  const u0 = t0 / (shift - (shift - 1) * t0);
-  for (let i = 0; i <= steps; i++) { const u = u0 * (1 - i / steps); ts.push(shift * u / (1 + (shift - 1) * u)); }
+  for (let i = 0; i <= steps; i++) { const t = 1 - i / steps; ts.push(shift * t / (1 + (shift - 1) * t)); }
   const bump = new Float32Array(Lm);
   for (let i = 0; i < Lm; i++) bump[i] = Math.pow(Math.sin(Math.PI * (i + 0.5) / Lm), 2);
   const nullC = NN.emb.subarray(meta.null * D, (meta.null + 1) * D);
@@ -2803,22 +2747,22 @@ async function nnSample(canvases, steps, onStep, tStart) {
   const per = C * Lm * Lm;
   // on the CPU each run blocks the page, so it is done in small pieces with a breath in between
   const maxB = NN.ep === 'webgpu' ? CONFIG.maxBatch : 2;
-  // which way the picture lies from the static at noise level t, for every canvas: every window asked with and without its name, blended
-  async function velocity(xsOf, t) {
+  for (let i = 0; i < steps; i++) {
+    if (stopFlag) return null;
+    const t = ts[i];
+    const tn = ts[i + 1];
     wins.forEach((it, q) => {
       const { cv, w } = it;
       const L = cv.L;
-      const X = xsOf(cv);
       for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) {
         const src = (ch * L + w.y + b) * L + w.x;
         const dst = (ch * Lm + b) * Lm;
-        xs.set(X.subarray(src, src + Lm), 2 * q * per + dst);
-        xs.set(X.subarray(src, src + Lm), (2 * q + 1) * per + dst);
+        xs.set(cv.x.subarray(src, src + Lm), 2 * q * per + dst);
+        xs.set(cv.x.subarray(src, src + Lm), (2 * q + 1) * per + dst);
       }
     });
     const vout = new Float32Array(B * per);
     for (let s0 = 0; s0 < B; s0 += maxB) {
-      if (stopFlag) return null;
       const n = Math.min(maxB, B - s0);
       const r = await NN.unet.run({
         x: new ort.Tensor('float32', xs.slice(s0 * per, (s0 + n) * per), [n, C, Lm, Lm]),
@@ -2828,11 +2772,9 @@ async function nnSample(canvases, steps, onStep, tStart) {
       vout.set(r.v.data, s0 * per);
       if (NN.ep !== 'webgpu') await new Promise(res => setTimeout(res, 0));
     }
-    const out = [];
     let q = 0;
     for (const cv of canvases) {
       const L = cv.L;
-      const X = xsOf(cv);
       const num = new Float32Array(C * L * L);
       const den = new Float32Array(L * L);
       for (const w of cv.wins) {
@@ -2855,53 +2797,32 @@ async function nnSample(canvases, steps, onStep, tStart) {
       if (cv.bg > 0) {
         for (let p = 0; p < L * L; p++) {
           den[p] += cv.bg;
-          for (let ch = 0; ch < C; ch++) num[ch * L * L + p] += cv.bg * (X[ch * L * L + p] - white[ch]) / Math.max(t, 1e-3);
+          for (let ch = 0; ch < C; ch++) num[ch * L * L + p] += cv.bg * (cv.x[ch * L * L + p] - white[ch]) / Math.max(t, 1e-3);
         }
       }
+      const xi = eta > 0 && tn > 0 ? gaussArr(C * L * L, cv.seed * 3 + i * 7919 + 11) : null;
+      if (xi) {
+        for (const w of cv.wins) {
+          if (w.fill) continue;
+          const zk = gaussArr(C * Lm * Lm, cv.seed * 17 + w.k * 6151 + i * 7919 + 13);
+          for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) for (let a = 0; a < Lm; a++) xi[(ch * L + w.y + b) * L + w.x + a] = zk[(ch * Lm + b) * Lm + a];
+        }
+      }
+      const k1 = Math.sqrt(1 - eta * eta);
       for (let p = 0; p < L * L; p++) {
         const dn = den[p];
-        for (let ch = 0; ch < C; ch++) num[ch * L * L + p] /= dn;
-      }
-      out.push(num);
-    }
-    return out;
-  }
-  const heun = (CONFIG.speeds[$('speed').value] || CONFIG.speeds.fast).nnHeun && eta === 0;
-  for (let i = 0; i < steps; i++) {
-    if (stopFlag) return null;
-    const t = ts[i];
-    const tn = ts[i + 1];
-    const v1 = await velocity(cv => cv.x, t);
-    if (!v1) return null;
-    if (heun && tn > 0) {
-      // Heun: take the step, ask again from where it landed, and use the average of both directions
-      const xp = canvases.map((cv, k) => { const a = new Float32Array(cv.x.length); for (let j = 0; j < a.length; j++) a[j] = cv.x[j] + (tn - t) * v1[k][j]; return a; });
-      const v2 = await velocity(cv => xp[canvases.indexOf(cv)], tn);
-      if (!v2) return null;
-      canvases.forEach((cv, k) => { for (let j = 0; j < cv.x.length; j++) cv.x[j] += (tn - t) * 0.5 * (v1[k][j] + v2[k][j]); });
-    } else {
-      canvases.forEach((cv, k) => {
-        const L = cv.L;
-        const v = v1[k];
-        const xi = eta > 0 && tn > 0 ? gaussArr(C * L * L, cv.seed * 3 + i * 7919 + 11) : null;
-        if (xi) {
-          for (const w of cv.wins) {
-            if (w.fill) continue;
-            const zk = gaussArr(C * Lm * Lm, cv.seed * 17 + w.k * 6151 + i * 7919 + 13);
-            for (let ch = 0; ch < C; ch++) for (let b = 0; b < Lm; b++) for (let a = 0; a < Lm; a++) xi[(ch * L + w.y + b) * L + w.x + a] = zk[(ch * Lm + b) * Lm + a];
-          }
-        }
-        const k1 = Math.sqrt(1 - eta * eta);
-        for (let j = 0; j < cv.x.length; j++) {
+        for (let ch = 0; ch < C; ch++) {
+          const j = ch * L * L + p;
+          const v = num[j] / dn;
           if (xi) {
-            const x0 = cv.x[j] - t * v[j];
-            const e = cv.x[j] + (1 - t) * v[j];
+            const x0 = cv.x[j] - t * v;
+            const e = cv.x[j] + (1 - t) * v;
             cv.x[j] = (1 - tn) * x0 + tn * (k1 * e + eta * xi[j]);
           } else {
-            cv.x[j] += (tn - t) * v[j];
+            cv.x[j] += (tn - t) * v;
           }
         }
-      });
+      }
     }
     if (onStep) onStep(i + 1, steps, t);
     await new Promise(r => setTimeout(r, 0));
@@ -2978,11 +2899,11 @@ function nnPlan(prompt, seed, forceBig) {
   if (scene) for (let y = 0; y + Lm <= L; y += Lm / 2) for (let x = 0; x + Lm <= L; x += Lm / 2) fill.push({ x, y });
   return { inst, L, R, parsed, fill, scene };
 }
-function nnWins(plan, fr, conds) {
+function nnWins(plan, fr) {
   const Lm = NN.Lm;
   const subs = plan.inst.map((I, k) => {
     const m = fr ? fr[k] : { dx: 0, dy: 0 };
-    return { k: I.k, c: conds ? conds[k] : I.cond, x: clampN(Math.round((I.cx + m.dx) / 8 - Lm / 2), 0, plan.L - Lm), y: clampN(Math.round((I.cy + m.dy) / 8 - Lm / 2), 0, plan.L - Lm), wf: 1 };
+    return { k: I.k, c: I.cond, x: clampN(Math.round((I.cx + m.dx) / 8 - Lm / 2), 0, plan.L - Lm), y: clampN(Math.round((I.cy + m.dy) / 8 - Lm / 2), 0, plan.L - Lm), wf: 1 };
   });
   const fills = (plan.fill || []).map((f, j) => {
     let best = subs[0], bd = Infinity;
@@ -2994,7 +2915,7 @@ function nnWins(plan, fr, conds) {
 function nnSummary(plan, seed, n) {
   const counts = {};
   for (const I of plan.inst) counts[I.word] = (counts[I.word] || 0) + 1;
-  return Object.entries(counts).map(([w, c]) => (c > 1 ? c + ' ' : '') + w).join(' + ') + ' · seed ' + seed + (plan.parsed.mapped.length ? ' · ' + plan.parsed.mapped.join(' · ') : '') + ' · ' + (NN.ep === 'webgpu' ? 'WebGPU' : 'CPU');
+  return Object.entries(counts).map(([w, c]) => (c > 1 ? c + ' ' : '') + w).join(' + ') + ' · seed ' + seed + (plan.parsed.mapped.length ? ' · matched ' + plan.parsed.mapped.join(', ') : '') + ' · ' + (NN.ep === 'webgpu' ? 'WebGPU' : 'CPU');
 }
 async function nnRunImage() {
   if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
@@ -3033,59 +2954,6 @@ async function nnRunImage() {
   pickOne(0);
   for (let b = n - 1; b >= 0; b--) pushHistory(thumbs[b], seed + b);
 }
-// carries a latent from one frame to the next: each spot looks back to where it was, following the nearest subject, or the average motion away from them
-function nnWarp(X, L, plan, prev, cur) {
-  const C = 4;
-  const out = new Float32Array(X.length);
-  const Lm = NN.Lm;
-  const subs = plan.inst.map((I, k) => ({ x0: (I.cx + prev.per[k].dx) / 8, y0: (I.cy + prev.per[k].dy) / 8, x1: (I.cx + cur.per[k].dx) / 8, y1: (I.cy + cur.per[k].dy) / 8 }));
-  let mdx = 0, mdy = 0;
-  for (const q of subs) { mdx += (q.x1 - q.x0) / subs.length; mdy += (q.y1 - q.y0) / subs.length; }
-  const sig2 = 2 * (Lm * 0.4) ** 2;
-  for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) {
-    let sw = 0.03, sx = 0.03 * (x - mdx), sy = 0.03 * (y - mdy);
-    for (const q of subs) {
-      const w = Math.exp(-((x - q.x1) ** 2 + (y - q.y1) ** 2) / sig2);
-      sx += w * (x - q.x1 + q.x0);
-      sy += w * (y - q.y1 + q.y0);
-      sw += w;
-    }
-    const fx = clampN(sx / sw, 0, L - 1), fy = clampN(sy / sw, 0, L - 1);
-    const x0 = Math.floor(fx), y0 = Math.floor(fy);
-    const x1 = Math.min(L - 1, x0 + 1), y1 = Math.min(L - 1, y0 + 1);
-    const ax = fx - x0, ay = fy - y0;
-    for (let ch = 0; ch < C; ch++) {
-      const o = ch * L * L;
-      out[o + y * L + x] = (1 - ay) * ((1 - ax) * X[o + y0 * L + x0] + ax * X[o + y0 * L + x1]) + ay * ((1 - ax) * X[o + y1 * L + x0] + ax * X[o + y1 * L + x1]);
-    }
-  }
-  return out;
-}
-// "a lemon then an orange": each subject's name slides from one part to the next over the video
-function nnSchedule(parts, plan, seed, F, loop) {
-  if (parts.length < 2) return null;
-  const groups = plan.parsed.groups;
-  const conds = parts.map((pp, j) => {
-    const pr = j === 0 ? plan.parsed : nnParse(pp, seed + j * 7919);
-    return plan.inst.map((I, k) => {
-      if (j === 0) return I.cond;
-      const gi = Math.max(0, groups.findIndex(g => g.word === I.word));
-      const g = pr.groups[Math.min(gi, pr.groups.length - 1)];
-      return nnCond(g.ids, seed * 31 + k * 7);
-    });
-  });
-  const P = parts.length;
-  const out = [];
-  for (let f = 0; f < F; f++) {
-    const u = loop ? f / F * P : f / Math.max(1, F - 1) * (P - 1);
-    const j = Math.min(Math.floor(u), loop ? P - 1 : P - 2);
-    const a0 = u - j;
-    const a = a0 * a0 * (3 - 2 * a0);
-    const A = conds[j], Bc = conds[loop ? (j + 1) % P : j + 1];
-    out.push(A.map((c, k) => { const r = new Float32Array(c.length); for (let i = 0; i < c.length; i++) r[i] = (1 - a) * c[i] + a * Bc[k][i]; return r; }));
-  }
-  return out;
-}
 async function nnRunVideo() {
   stopPlayback();
   if ($('newSeed').checked) $('seed').value = Math.floor(Math.random() * 1e9);
@@ -3093,58 +2961,37 @@ async function nnRunVideo() {
   const F = Math.round(val('frames'));
   const loop = $('loop').checked;
   const steps = nnSteps();
-  const parts = String($('prompt').value).split(/\s+then\s+|\s*(?:->|→)\s*/i).map(x => x.trim()).filter(Boolean);
-  const plan = nnPlan(parts[0] || $('prompt').value, seed, true);
+  const plan = nnPlan($('prompt').value, seed, true);
   const motion = makeMotion(plan.inst, plan.R, seed, F, loop);
-  const sched = nnSchedule(parts, plan, seed, F, loop);
-  const regrow = val('regrow');
-  const chain = regrow < 0.999;
-  const kSteps = Math.max(2, Math.round(steps * regrow));
   const t0 = performance.now();
   videoFrames = [];
   videoRaw = [];
   lastRaw = null;
   $('strip').innerHTML = '';
   const raw = [];
-  let prevX = null, firstX = null;
-  for (let f = 0; f < F; f++) {
-    // the frame's static: every subject carries its own, drifting slowly (Static drift)
-    const cv = nnCanvas(plan.L, nnWins(plan, motion[f].per, sched ? sched[f] : null), seed, motion[f].theta, plan.scene);
-    let n = steps, from = null;
-    if (chain && prevX) {
-      // grown out of the last frame: carried along the motion, then partly turned back into static and regrown
-      const X = nnWarp(prevX, plan.L, plan, motion[f - 1], motion[f]);
-      if (loop && f > F * 0.65) {
-        const a0 = (f - F * 0.65) / (F * 0.35);
-        const a = 0.75 * a0 * a0 * (3 - 2 * a0);
-        const Y = nnWarp(firstX, plan.L, plan, motion[0], motion[f]);
-        for (let j = 0; j < X.length; j++) X[j] = (1 - a) * X[j] + a * Y[j];
-      }
-      for (let j = 0; j < X.length; j++) cv.x[j] = (1 - regrow) * X[j] + regrow * cv.x[j];
-      n = kSteps;
-      from = regrow;
-    }
-    const done = await nnSample([cv], n, (i, N) => {
-      nnPreview(cv, octx);
-      $('barfill').style.width = ((f + i / N) / F * 100) + '%';
-      const left = f ? Math.round((performance.now() - t0) / f * (F - f) / 1000) : 0;
-      $('status').textContent = 'growing frame ' + (f + 1) + ' of ' + F + (from != null ? ' out of the last one' : ' from static') + ' · step ' + i + '/' + N + (left ? ' · about ' + left + 's left' : '');
-    }, from);
+  const G = CONFIG.videoBatch;
+  for (let f0 = 0; f0 < F; f0 += G) {
+    const cvs = [];
+    for (let f = f0; f < Math.min(F, f0 + G); f++) cvs.push(nnCanvas(plan.L, nnWins(plan, motion[f].per), seed, motion[f].theta, plan.scene));
+    const done = await nnSample(cvs, steps, (i, N) => {
+      nnPreview(cvs[0], octx);
+      $('barfill').style.width = ((f0 + cvs.length * i / N) / F * 100) + '%';
+      const left = f0 ? Math.round((performance.now() - t0) / f0 * (F - f0) / 1000) : 0;
+      $('status').textContent = 'growing frames ' + (f0 + 1) + '–' + (f0 + cvs.length) + ' of ' + F + ' · step ' + i + '/' + N + (left ? ' · about ' + left + 's left' : '');
+    });
     if (!done) { $('status').textContent = 'stopped'; return; }
-    prevX = cv.x.slice();
-    if (!firstX) firstX = prevX;
-    const [im] = await nnDecode([cv]);
-    raw.push(im);
-    putRGBA(im, plan.R);
+    const imgs = await nnDecode(cvs);
+    for (const im of imgs) raw.push(im);
+    putRGBA(imgs[imgs.length - 1], plan.R);
   }
   $('status').textContent = 'smoothing frames …';
   await new Promise(r => setTimeout(r, 0));
-  const sm = smoothFrames(raw, motion.map(m => ({ per: m.per.map(p => ({ dx: p.dx, dy: p.dy, z: 1 })) })), plan.inst, plan.R, val('fsmooth') * (chain ? regrow : 1), loop);
+  const sm = smoothFrames(raw, motion.map(m => ({ per: m.per.map(p => ({ dx: p.dx, dy: p.dy, z: 1 })) })), plan.inst, plan.R, val('fsmooth'), loop);
   videoRaw = sm.map(a => rgbaCanvas(a, plan.R));
   videoFrames = videoRaw.map((c, i) => gradeCanvas(c, 1000 + i));
   startPlayback();
   const secs = ((performance.now() - t0) / 1000).toFixed(1);
-  $('status').textContent = 'LEM 2.0 model · video done in ' + secs + 's (' + (secs / F).toFixed(2) + 's a frame) · ' + F + ' frames at ' + val('fps') + ' fps' + (chain ? ' · each frame grown out of the last' : ' · every frame from static') + (sched ? ' · ' + parts.length + ' parts' : '') + ' · ' + nnSummary(plan, seed, 1);
+  $('status').textContent = 'LEM 2.0 model · video done in ' + secs + 's (' + (secs / F).toFixed(2) + 's a frame) · ' + F + ' frames at ' + val('fps') + ' fps · ' + nnSummary(plan, seed, 1);
 }
 
 // IMAGES ----
@@ -3524,13 +3371,50 @@ $('saveVideo').addEventListener('click', async () => {
       renderTip();
     }
   })();
-  if (CONFIG.autoLoad && $('repoUrl').value.trim()) await loadRepo();
+  if (CONFIG.autoLoad && !EMBED && $('repoUrl').value.trim()) await loadRepo();
   await modelLoad;
   if (!$('prompt').value) {
     const names = useModel() ? NN.meta.labels : [...new Set(lib.map(it => it.name)), ...(remote ? remote.labels.keys() : [])];
     if (names.length) $('prompt').value = names.includes('lemon') ? 'lemon' : names[0];
   }
   readyStatus();
+  if (EMBED && window.__lemEmbedReady) window.__lemEmbedReady();
+})();
+</script>
+<script>
+// EMBED BRIDGE ---- (only active inside the LEM chat page)
+(function () {
+  if (!EMBED) return;
+  const post = m => { try { parent.postMessage(Object.assign({ lem: 'draw' }, m), '*'); } catch (e) { } };
+  let queue = Promise.resolve();
+  let ready = false;
+  window.__lemEmbedReady = () => {
+    ready = true;
+    post({ type: 'ready', ok: useModel(), labels: useModel() ? NN.meta.labels.length : 0 });
+  };
+  // progress: forward the status line and the bar
+  new MutationObserver(() => post({ type: 'progress', text: $('status').textContent, pct: parseFloat($('barfill').style.width) || 0 })).observe($('status'), { childList: true, characterData: true, subtree: true });
+  async function draw(req) {
+    for (let i = 0; i < 600 && !ready; i++) await new Promise(r => setTimeout(r, 100));
+    if (!useModel()) { post({ type: 'error', id: req.id, message: 'the image model did not load' }); return; }
+    try {
+      $('engineSel').value = 'model';
+      $('kind').value = 'image';
+      $('batch').value = '1';
+      $('newSeed').checked = false;
+      $('seed').value = req.seed || Math.floor(Math.random() * 1e9);
+      $('prompt').value = String(req.prompt || '').slice(0, 120);
+      while (running) await new Promise(r => setTimeout(r, 100));
+      await generate();
+      const c = $('out');
+      post({ type: 'image', id: req.id, dataUrl: c.toDataURL('image/png'), status: $('status').textContent });
+    } catch (e) { post({ type: 'error', id: req.id, message: String((e && e.message) || e) }); }
+  }
+  window.addEventListener('message', e => {
+    if (e.source !== parent) return;
+    const m = e.data;
+    if (m && m.lem === 'draw' && m.type === 'request') queue = queue.then(() => draw(m));
+  });
 })();
 </script>
 </body>
